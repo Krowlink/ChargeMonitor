@@ -1,0 +1,223 @@
+{
+  "description": "Shared protocol test vectors for ChargeMonitor v1 (docs/protocol.md).\nFormat: {\"description\": ..., \"cases\": [...]}. Each case has \"name\" (a unique identifier),\n\"input\" (the plaintext datagram as a UTF-8 JSON string, its first byte is '{') and \"expect\"\n(the parsed message with the fields v, uid, name, level, state, seq and interval). The optional\n\"note\" is human-readable context.\nThe datagram is passed to Frame() and then to ParseMessage(); a case passes when the parsed message\nequals \"expect\" exactly. Unknown fields are ignored, the name is trimmed, and \"interval\" is the\nvalue as sent (clamping it to 10..3600 is a separate step).\nThe Android tests read the same file.",
+  "cases": [
+    {
+      "name": "state_charging",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1042,
+        "interval": 300
+      }
+    },
+    {
+      "name": "state_full",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":100,\"state\":\"full\",\"seq\":1043,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 100,
+        "state": "full",
+        "seq": 1043,
+        "interval": 300
+      }
+    },
+    {
+      "name": "state_not_charging",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":80,\"state\":\"not_charging\",\"seq\":1044,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 80,
+        "state": "not_charging",
+        "seq": 1044,
+        "interval": 300
+      }
+    },
+    {
+      "name": "state_discharging",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":12,\"state\":\"discharging\",\"seq\":1045,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 12,
+        "state": "discharging",
+        "seq": 1045,
+        "interval": 300
+      }
+    },
+    {
+      "name": "level_zero",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":0,\"state\":\"discharging\",\"seq\":1046,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 0,
+        "state": "discharging",
+        "seq": 1046,
+        "interval": 300
+      }
+    },
+    {
+      "name": "level_hundred",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":100,\"state\":\"charging\",\"seq\":1047,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 100,
+        "state": "charging",
+        "seq": 1047,
+        "interval": 300
+      }
+    },
+    {
+      "name": "name_single_character_ascii",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"X\",\"level\":55,\"state\":\"charging\",\"seq\":1048,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "X",
+        "level": 55,
+        "state": "charging",
+        "seq": 1048,
+        "interval": 300
+      },
+      "note": "The shortest allowed name."
+    },
+    {
+      "name": "name_single_character_non_ascii",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"電\",\"level\":55,\"state\":\"charging\",\"seq\":1049,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "電",
+        "level": 55,
+        "state": "charging",
+        "seq": 1049,
+        "interval": 300
+      },
+      "note": "The length limit counts Unicode characters, not bytes."
+    },
+    {
+      "name": "name_32_characters_ascii",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7 Pro Max Ultra Reserve 12\",\"level\":55,\"state\":\"charging\",\"seq\":1050,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7 Pro Max Ultra Reserve 12",
+        "level": 55,
+        "state": "charging",
+        "seq": 1050,
+        "interval": 300
+      },
+      "note": "Exactly the maximum of 32 characters."
+    },
+    {
+      "name": "name_32_characters_non_ascii",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"日本語デバイス名テスト用サンプル名です以上テストひらがな漢字混在\",\"level\":55,\"state\":\"charging\",\"seq\":1051,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "日本語デバイス名テスト用サンプル名です以上テストひらがな漢字混在",
+        "level": 55,
+        "state": "charging",
+        "seq": 1051,
+        "interval": 300
+      },
+      "note": "Exactly 32 Unicode characters, more than 32 bytes."
+    },
+    {
+      "name": "unknown_extra_fields_ignored",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1052,\"interval\":300,\"battery_temp_c\":21.5,\"vendor\":{\"firmware\":\"1.2.3\"}}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1052,
+        "interval": 300
+      },
+      "note": "Unknown fields are ignored (forward compatibility)."
+    },
+    {
+      "name": "seq_zero",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":0,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 0,
+        "interval": 300
+      },
+      "note": "The sequence counter starts at 0."
+    },
+    {
+      "name": "interval_lower_clamp_bound",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1053,\"interval\":10}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1053,
+        "interval": 10
+      },
+      "note": "The lower clamp bound; the parser returns the raw value."
+    },
+    {
+      "name": "interval_upper_clamp_bound",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1054,\"interval\":3600}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1054,
+        "interval": 3600
+      },
+      "note": "The upper clamp bound; the parser returns the raw value."
+    },
+    {
+      "name": "interval_below_clamp_range",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1055,\"interval\":5}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1055,
+        "interval": 5
+      },
+      "note": "Below the clamp range: accepted, the raw value is returned."
+    },
+    {
+      "name": "interval_above_clamp_range",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1056,\"interval\":7200}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Pixel 7",
+        "level": 73,
+        "state": "charging",
+        "seq": 1056,
+        "interval": 7200
+      },
+      "note": "Above the clamp range: accepted, the raw value is returned."
+    }
+  ]
+}

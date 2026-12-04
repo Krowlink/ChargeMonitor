@@ -1,0 +1,122 @@
+{
+  "description": "Shared protocol test vectors for ChargeMonitor v1 (docs/protocol.md).\nFormat: {\"description\": ..., \"cases\": [...]}. Each case has \"name\", exactly one input and\n\"reason\" (the expected drop reason). The optional \"note\" is human-readable context.\nInput variants: \"input_utf8\" (the datagram as a UTF-8 JSON string), \"input_hex\" (the raw datagram\nbytes as lowercase hex; an empty string is an empty datagram) and \"input_generate\":\n{\"kind\":\"oversized\",\"size\":N} (a generated datagram of exactly N bytes: the ASCII text {\"pad\":\"\nfollowed by N-10 'a' characters and \"}).\nThe datagram goes through Frame() first and then ParseMessage(), so a datagram that does not start\nwith '{' or the sealed box byte 0x01 is dropped as \"bad_format\" before the JSON is looked at.\nThe Android tests read the same file.",
+  "cases": [
+    {
+      "name": "invalid_json",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",",
+      "reason": "bad_json",
+      "note": "The payload is truncated, so it is not valid JSON."
+    },
+    {
+      "name": "trailing_garbage",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300} trailing garbage",
+      "reason": "bad_json",
+      "note": "A single JSON object must be the whole payload."
+    },
+    {
+      "name": "top_level_array",
+      "input_utf8": "[{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}]",
+      "reason": "bad_format",
+      "note": "The top level must be an object; an array does not start with '{' and is dropped while framing."
+    },
+    {
+      "name": "missing_field",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The field \"level\" is missing."
+    },
+    {
+      "name": "level_wrong_type_string",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":\"73\",\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The level is a string, not an integer."
+    },
+    {
+      "name": "level_wrong_type_float",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73.0,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The level is a float, not an integer."
+    },
+    {
+      "name": "level_above_range",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":101,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The level must be 0..100."
+    },
+    {
+      "name": "level_below_range",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":-1,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The level must be 0..100."
+    },
+    {
+      "name": "unknown_state",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"unknown\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The state must be charging, full, not_charging or discharging."
+    },
+    {
+      "name": "state_wrong_case",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"Charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The state values are lowercase."
+    },
+    {
+      "name": "uid_uppercase",
+      "input_utf8": "{\"v\":1,\"uid\":\"3F2C9A1E-7B44-4C1D-9A5E-0D2B6C8E1F10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The UID must be a canonical lowercase UUID."
+    },
+    {
+      "name": "uid_malformed",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f1\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The UID is not a 8-4-4-4-12 UUID."
+    },
+    {
+      "name": "name_empty",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The name must have at least one character."
+    },
+    {
+      "name": "name_too_long",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7 Pro Max Ultra Reserve 123\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The name must have at most 32 characters."
+    },
+    {
+      "name": "name_control_character",
+      "input_utf8": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel\\u00017\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "The name must not contain control characters."
+    },
+    {
+      "name": "unsupported_version",
+      "input_utf8": "{\"v\":2,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Pixel 7\",\"level\":73,\"state\":\"charging\",\"seq\":1042,\"interval\":300}",
+      "reason": "bad_field",
+      "note": "Only v = 1 is supported."
+    },
+    {
+      "name": "oversized_datagram",
+      "input_generate": {
+        "kind": "oversized",
+        "size": 1025
+      },
+      "reason": "too_large",
+      "note": "A datagram larger than 1024 bytes is dropped before it is looked at."
+    },
+    {
+      "name": "wrong_first_byte",
+      "input_hex": "5a7b2276223a312c22756964223a2233663263396131652d376234342d346331642d396135652d306432623663386531663130222c226e616d65223a22506978656c2037222c226c6576656c223a37332c227374617465223a226368617267696e67222c22736571223a313034322c22696e74657276616c223a3330307d",
+      "reason": "bad_format",
+      "note": "The first byte is neither '{' nor the sealed box byte 0x01."
+    },
+    {
+      "name": "empty_datagram",
+      "input_hex": "",
+      "reason": "bad_format",
+      "note": "An empty datagram has no first byte."
+    }
+  ]
+}
