@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +34,9 @@ var staticFiles embed.FS
 type DeviceSource interface {
 	// Snapshot returns the known devices, sorted by display name.
 	Snapshot() []registry.Device
+	// Remove deletes the device with the given UID and reports whether an
+	// entry was removed.
+	Remove(uid string) bool
 }
 
 // StatusSource provides the runtime status of the receiver.
@@ -82,6 +86,7 @@ type Server struct {
 	addr         string
 	httpBindErr  error
 	shutdownWait time.Duration
+	settings     SettingsManager
 }
 
 // New returns a Server reading from the three sources. It does not listen
@@ -317,13 +322,123 @@ func localIPv4() string {
 	return ""
 }
 
+// apiRoute describes one route of the JSON API.
+type apiRoute struct {
+	// method is the HTTP method of the route.
+	method string
+	// pattern is the path pattern of the route. A segment of the form
+	// "{name}" matches one path segment.
+	pattern string
+	// handler serves the route.
+	handler http.HandlerFunc
+	// stateChanging marks a route that changes the state of the program.
+	// Such a route is protected by the guard (docs/desktop.md §6).
+	stateChanging bool
+}
+
+// apiRoutes returns the routes of the JSON API.
+//
+// The list is the single source of truth for the routing: the same list is
+// used to dispatch the requests and to find out which method a path allows.
+// Every state-changing route is wrapped in the guard here, so a route cannot
+// be registered without it.
+func (s *Server) apiRoutes() []apiRoute {
+	routes := []apiRoute{
+		{method: http.MethodGet, pattern: "/api/devices", handler: s.handleDevices},
+		{method: http.MethodGet, pattern: "/api/status", handler: s.handleStatus},
+		{
+			method:        http.MethodPost,
+			pattern:       "/api/devices/{uid}/remove",
+			handler:       s.handleRemoveDevice,
+			stateChanging: true,
+		},
+		{
+			method:        http.MethodPost,
+			pattern:       "/api/settings",
+			handler:       s.handleSettings,
+			stateChanging: true,
+		},
+		{
+			method:        http.MethodPost,
+			pattern:       "/api/key/regenerate",
+			handler:       s.handleRegenerateKey,
+			stateChanging: true,
+		},
+	}
+	for i := range routes {
+		if routes[i].stateChanging {
+			// State-changing routes are reachable only from the PC
+			// itself (docs/desktop.md §6).
+			routes[i].handler = guard(routes[i].handler).ServeHTTP
+		}
+	}
+	return routes
+}
+
+// matches reports whether the route pattern matches the given path.
+func (rt apiRoute) matches(path string) bool {
+	patternParts := strings.Split(strings.Trim(rt.pattern, "/"), "/")
+	pathParts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(patternParts) != len(pathParts) {
+		return false
+	}
+	for i, part := range patternParts {
+		if strings.HasPrefix(part, "{") && strings.HasSuffix(part, "}") {
+			// A wildcard matches exactly one non-empty segment.
+			if pathParts[i] == "" {
+				return false
+			}
+			continue
+		}
+		if part != pathParts[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // handler builds the HTTP handler of the dashboard.
 func (s *Server) handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/devices", s.handleDevices)
-	mux.HandleFunc("/api/status", s.handleStatus)
-	mux.Handle("/", s.staticHandler())
-	return s.withCommonHeaders(mux)
+	return s.withCommonHeaders(s.apiHandler())
+}
+
+// apiHandler dispatches the API routes and serves the static files.
+//
+// The method is checked explicitly so that a request with a wrong method
+// gets 405 and an "Allow" header listing the methods of the path.
+func (s *Server) apiHandler() http.Handler {
+	routes := s.apiRoutes()
+	static := s.staticHandler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		allowed := []string{}
+		for _, rt := range routes {
+			if !rt.matches(path) {
+				continue
+			}
+			allowed = append(allowed, rt.method)
+			if rt.method != r.Method {
+				continue
+			}
+			rt.handler.ServeHTTP(w, r)
+			return
+		}
+		if len(allowed) > 0 {
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		if isAPIPath(path) {
+			writeJSONError(w, http.StatusNotFound, "not found")
+			return
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		static.ServeHTTP(w, r)
+	})
 }
 
 // staticHandler serves the embedded static files.
@@ -337,16 +452,10 @@ func (s *Server) staticHandler() http.Handler {
 	return http.FileServerFS(sub)
 }
 
-// withCommonHeaders adds the security headers and rejects every method
-// except GET.
+// withCommonHeaders adds the security headers.
 func (s *Server) withCommonHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.Method != http.MethodGet {
-			w.Header().Set("Allow", http.MethodGet)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
 		if isAPIPath(r.URL.Path) {
 			w.Header().Set("Cache-Control", "no-store")
 		}
@@ -368,6 +477,18 @@ func writeJSON(w http.ResponseWriter, value any) {
 	if err := enc.Encode(value); err != nil {
 		// The status code is already written, so there is nothing to do
 		// but stop.
+		return
+	}
+}
+
+// writeJSONError writes a short JSON error with the given status code.
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(guardError{Error: message}); err != nil {
 		return
 	}
 }

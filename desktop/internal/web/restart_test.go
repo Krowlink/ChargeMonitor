@@ -9,7 +9,7 @@ import (
 )
 
 func TestRestartKeepsServingOnTheSameAddress(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	cfg := Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}
 	if err := srv.Start(cfg); err != nil {
@@ -36,7 +36,7 @@ func TestRestartKeepsServingOnTheSameAddress(t *testing.T) {
 }
 
 func TestRestartOnAFreePort(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	if err := srv.Start(Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -62,7 +62,7 @@ func TestRestartOnAFreePort(t *testing.T) {
 }
 
 func TestRestartKeepsTheOldServerOnABindError(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	cfg := Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}
 	if err := srv.Start(cfg); err != nil {
@@ -71,7 +71,7 @@ func TestRestartKeepsTheOldServerOnABindError(t *testing.T) {
 	t.Cleanup(srv.Stop)
 
 	// Occupy another port so that the restart cannot bind it.
-	blocker := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	blocker := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	blockerPort := freePort(t)
 	if err := blocker.Start(Settings{HTTPPort: blockerPort, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start blocker: %v", err)
@@ -95,7 +95,7 @@ func TestRestartKeepsTheOldServerOnABindError(t *testing.T) {
 }
 
 func TestRestartSwitchesToLAN(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	if err := srv.Start(Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start: %v", err)

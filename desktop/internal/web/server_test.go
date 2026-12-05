@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,12 +16,37 @@ import (
 	"github.com/kurevg/chargemonitor/desktop/internal/registry"
 )
 
-// fakeDevices is a DeviceSource returning a fixed snapshot.
+// fakeDevices is a DeviceSource returning a mutable snapshot.
 type fakeDevices struct {
+	mu      sync.Mutex
 	devices []registry.Device
 }
 
-func (f fakeDevices) Snapshot() []registry.Device { return f.devices }
+// newFakeDevices returns a DeviceSource holding the given devices.
+func newFakeDevices(devices ...registry.Device) *fakeDevices {
+	return &fakeDevices{devices: devices}
+}
+
+func (f *fakeDevices) Snapshot() []registry.Device {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]registry.Device, len(f.devices))
+	copy(out, f.devices)
+	return out
+}
+
+// Remove deletes a device from the snapshot.
+func (f *fakeDevices) Remove(uid string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, d := range f.devices {
+		if d.UID == uid {
+			f.devices = append(f.devices[:i], f.devices[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
 
 // fakeStatus is a StatusSource returning fixed values.
 type fakeStatus struct {
@@ -53,7 +79,7 @@ func testKey(t *testing.T) (string, string) {
 // server serving the same handler.
 func newTestServer(t *testing.T, devices []registry.Device, status fakeStatus, cfg Settings) *httptest.Server {
 	t.Helper()
-	srv := New(fakeDevices{devices: devices}, status, fakeConfig{settings: cfg})
+	srv := New(newFakeDevices(devices...), status, fakeConfig{settings: cfg})
 	ts := httptest.NewServer(srv.handler())
 	t.Cleanup(ts.Close)
 	return ts
@@ -187,7 +213,9 @@ func TestStatusJSONShape(t *testing.T) {
 		"dashboard_access":  "localhost",
 		"require_encrypted": true,
 		"config_notice":     "config.json was unreadable and was replaced",
-		"can_modify":        false,
+		// The test client is on the loopback interface with a good Host
+		// header, so it may change the state of the program.
+		"can_modify": true,
 	}
 	for key, value := range want {
 		if raw[key] != value {
@@ -318,7 +346,7 @@ func TestBindAddressSelection(t *testing.T) {
 }
 
 func TestStartBindsAndURL(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	cfg := Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}
 	if err := srv.Start(cfg); err != nil {
@@ -345,11 +373,11 @@ func TestStartBindsAndURL(t *testing.T) {
 }
 
 func TestStartReportsBindError(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 
 	// Occupy the port so that the bind fails.
-	first := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	first := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	if err := first.Start(Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

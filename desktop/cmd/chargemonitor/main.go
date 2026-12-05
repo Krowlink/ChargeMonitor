@@ -103,6 +103,12 @@ func run(logger *log.Logger) error {
 		logger.Printf("dashboard at %s", srv.URL())
 	}
 
+	// The applier changes the settings of the running program: it rebinds
+	// the UDP listener, updates the pipeline and restarts the dashboard
+	// (docs/desktop.md §6).
+	applier := newApplier(logger, cfgPath, cfg, pipe, listener, srv, cfgSource)
+	srv.SetSettingsManager(applier)
+
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 	<-sigs

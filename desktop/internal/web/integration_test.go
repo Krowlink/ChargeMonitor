@@ -81,14 +81,14 @@ func TestWithRealRegistryAndReceiver(t *testing.T) {
 // TestHTTPBindErrorReachesTheDashboard checks that a failed HTTP bind is
 // reported by the status endpoint of the still-running server.
 func TestHTTPBindErrorReachesTheDashboard(t *testing.T) {
-	srv := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	srv := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	port := freePort(t)
 	if err := srv.Start(Settings{HTTPPort: port, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	t.Cleanup(srv.Stop)
 
-	blocker := New(fakeDevices{}, fakeStatus{}, fakeConfig{})
+	blocker := New(newFakeDevices(), fakeStatus{}, fakeConfig{})
 	blockerPort := freePort(t)
 	if err := blocker.Start(Settings{HTTPPort: blockerPort, DashboardAccess: config.AccessLocalhost}); err != nil {
 		t.Fatalf("Start blocker: %v", err)

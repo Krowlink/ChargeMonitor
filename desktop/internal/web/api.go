@@ -72,10 +72,10 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	st := statusJSON{
 		BindErrors: []string{},
-		// TODO(P10): can_modify becomes true only for a loopback peer with
-		// an allowed Host and Origin header (docs/desktop.md §6). Until the
-		// state-changing endpoints exist, it is always false.
-		CanModify: false,
+		// can_modify tells the dashboard whether the controls for the
+		// state-changing endpoints may be enabled: the request must satisfy
+		// the same rule as the guard (docs/desktop.md §6).
+		CanModify: requestAllowed(r),
 	}
 
 	if s.config != nil {
