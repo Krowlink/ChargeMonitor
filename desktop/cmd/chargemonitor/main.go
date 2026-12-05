@@ -15,8 +15,10 @@ import (
 	"syscall"
 
 	"github.com/kurevg/chargemonitor/desktop/internal/config"
+	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
 	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
 	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/kurevg/chargemonitor/desktop/internal/web"
 )
 
 // version is the build version. It is overridden at build time with
@@ -78,11 +80,35 @@ func run(logger *log.Logger) error {
 		logger.Printf("listening on UDP :%d", listener.Port())
 	}
 
+	// The web server reads the settings from a mutable config source so that
+	// later tasks can change them at runtime.
+	settings := web.Settings{
+		UDPPort:          cfg.UDPPort,
+		HTTPPort:         cfg.HTTPPort,
+		DashboardAccess:  cfg.DashboardAccess,
+		RequireEncrypted: cfg.RequireEncrypted,
+		PublicKeyBase64:  crypto.EncodeKey(pub),
+	}
+	if notice.Kind != config.NoticeNone {
+		settings.Notice = notice.Message
+	}
+	cfgSource := web.NewMutableConfig(settings)
+
+	srv := web.New(reg, web.ReceiverStatus{Pipeline: pipe, Listener: listener}, cfgSource)
+	if err := srv.Start(settings); err != nil {
+		// A bind error must not stop the program: the error is shown on the
+		// dashboard and in the log (docs/desktop.md §4).
+		logger.Printf("cannot serve the dashboard: %v", err)
+	} else {
+		logger.Printf("dashboard at %s", srv.URL())
+	}
+
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 	<-sigs
 
 	logger.Printf("shutting down")
+	srv.Stop()
 	listener.Stop()
 	return nil
 }
