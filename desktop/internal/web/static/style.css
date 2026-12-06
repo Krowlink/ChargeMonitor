@@ -1,0 +1,371 @@
+/* ChargeMonitor dashboard styles (docs/desktop.md §7).
+   No external fonts or images: everything is drawn with CSS or inline SVG. */
+
+:root {
+  --bg: #f4f5f7;
+  --card-bg: #ffffff;
+  --fg: #1d2129;
+  --fg-muted: #5d6673;
+  --border: #d8dce3;
+  --accent: #2b6cb0;
+  --low: #c0392b;
+  --offline: #8b939e;
+  --ok: #2f855a;
+  --warn-bg: #fdecea;
+  --warn-fg: #922b21;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0 0 2rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.topbar {
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0.9rem 1rem;
+}
+
+.topbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+}
+
+.brand {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+.meta-item {
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------- banner / message */
+
+.banner {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-bottom: 1px solid #f5c6c2;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+}
+
+.message {
+  margin: 0.8rem 1rem 0;
+  padding: 0.6rem 0.8rem;
+  background: #fff8e1;
+  border: 1px solid #f0d78c;
+  border-radius: 6px;
+  color: #6b5310;
+  font-size: 0.9rem;
+}
+
+/* ---------------------------------------------------------------- layout */
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: 2fr 1fr;
+  }
+
+  #devices-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+.panel {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1rem 1rem;
+}
+
+.panel-title {
+  margin: 0 0 0.8rem;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-muted);
+}
+
+.panel-placeholder {
+  border-style: dashed;
+  background: #fbfbfc;
+}
+
+.placeholder-text {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+/* ------------------------------------------------------------ device cards */
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+
+@media (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  grid-template-areas:
+    "gauge info"
+    "gauge remove";
+  gap: 0.4rem 0.9rem;
+  align-items: start;
+  padding: 0.8rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.card.low {
+  border-color: var(--low);
+  box-shadow: inset 0 0 0 1px var(--low);
+}
+
+.card.offline {
+  background: #f2f3f5;
+  color: var(--offline);
+  border-color: #dfe2e7;
+  box-shadow: none;
+}
+
+.card-gauge {
+  grid-area: gauge;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.battery {
+  position: relative;
+  width: 44px;
+  height: 92px;
+  border: 2px solid var(--fg-muted);
+  border-radius: 8px;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+}
+
+.card.offline .battery {
+  border-color: var(--offline);
+}
+
+.battery-cap {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 6px;
+  border: 2px solid var(--fg-muted);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+}
+
+.card.offline .battery-cap {
+  border-color: var(--offline);
+}
+
+.battery-body {
+  position: relative;
+  flex: 1;
+  background: #e6e8ec;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.battery-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  background: var(--ok);
+  transition: height 0.4s ease;
+}
+
+.card.low .battery-fill {
+  background: var(--low);
+}
+
+.card.offline .battery-fill {
+  background: var(--offline);
+}
+
+.battery-percent {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.card-info {
+  grid-area: info;
+  min-width: 0;
+}
+
+.card-name {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.card-state {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.state-icon-holder {
+  display: inline-flex;
+  align-items: center;
+}
+
+.state-icon {
+  display: block;
+}
+
+.state-icon-outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.state-icon-fill {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.state-icon-stroke {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.state-icon-charging .state-icon-fill {
+  fill: var(--ok);
+}
+
+.state-icon-full .state-icon-stroke {
+  stroke: var(--ok);
+}
+
+.state-icon-not_charging .state-icon-stroke {
+  stroke: var(--fg-muted);
+}
+
+.state-icon-discharging .state-icon-stroke {
+  stroke: var(--accent);
+}
+
+.state-icon-unknown .state-icon-outline {
+  stroke-dasharray: 3 3;
+}
+
+.card-ip,
+.card-lastseen {
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.card.offline .card-ip,
+.card.offline .card-lastseen {
+  color: var(--offline);
+}
+
+.card-remove {
+  grid-area: remove;
+  justify-self: start;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+  color: var(--low);
+  background: transparent;
+  border: 1px solid var(--low);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.card-remove:hover:not(:disabled) {
+  background: var(--low);
+  color: #fff;
+}
+
+.card-remove:disabled {
+  border-color: var(--border);
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ empty state */
+
+.empty {
+  padding: 1rem 0.2rem;
+}
+
+.empty-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.empty-steps {
+  margin: 0 0 0.5rem;
+  padding-left: 1.2rem;
+}
+
+.empty-steps li {
+  margin-bottom: 0.25rem;
+}
+
+.empty-note {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
