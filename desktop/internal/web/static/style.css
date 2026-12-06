@@ -13,6 +13,10 @@
   --ok: #2f855a;
   --warn-bg: #fdecea;
   --warn-fg: #922b21;
+  --error-bg: #fdecea;
+  --error-fg: #922b21;
+  --notice-bg: #fff8e1;
+  --notice-fg: #6b5310;
 }
 
 * {
@@ -66,6 +70,49 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* --------------------------------------------------------- header notices */
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+}
+
+.notice-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.notice-text {
+  overflow-wrap: anywhere;
+}
+
+.notice-warning {
+  background: var(--notice-bg);
+  border-color: #f0d78c;
+  color: var(--notice-fg);
+}
+
+.notice-error {
+  background: var(--error-bg);
+  border-color: #f5c6c2;
+  color: var(--error-fg);
+}
+
 /* --------------------------------------------------------- banner / message */
 
 .banner {
@@ -84,6 +131,11 @@ body {
   border-radius: 6px;
   color: #6b5310;
   font-size: 0.9rem;
+}
+
+.message-link {
+  color: inherit;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -122,15 +174,17 @@ body {
   color: var(--fg-muted);
 }
 
-.panel-placeholder {
-  border-style: dashed;
-  background: #fbfbfc;
+.panel-note {
+  margin: 0 0 0.8rem;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
 }
 
-.placeholder-text {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: 0.9rem;
+.readonly-note {
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  background: #eef1f5;
+  border: 1px solid var(--border);
 }
 
 /* ------------------------------------------------------------ device cards */
@@ -368,4 +422,180 @@ body {
   margin: 0;
   color: var(--fg-muted);
   font-size: 0.9rem;
+}
+
+/* --------------------------------------------------- encryption / settings */
+
+.field {
+  margin-bottom: 0.9rem;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.field-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+
+.field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.9rem;
+  color: var(--fg);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.field-input:disabled {
+  background: #f2f3f5;
+  color: var(--fg-muted);
+}
+
+#public-key {
+  font-size: 0.78rem;
+}
+
+.field-value {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.field-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--fg-muted);
+}
+
+.field-error {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.85rem;
+  background: var(--error-bg);
+  border: 1px solid #f5c6c2;
+  border-radius: 6px;
+  color: var(--error-fg);
+  overflow-wrap: anywhere;
+}
+
+.button {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.88rem;
+  font-family: inherit;
+  color: var(--fg);
+  background: #f2f3f5;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: #e6e8ec;
+}
+
+.button:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+  opacity: 0.7;
+}
+
+.button-danger {
+  color: var(--low);
+  background: transparent;
+  border-color: var(--low);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--low);
+  color: #fff;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}
+
+.switch input:disabled {
+  cursor: default;
+}
+
+.radio-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.radio input {
+  accent-color: var(--accent);
+}
+
+.radio input:disabled {
+  cursor: default;
+}
+
+/* ------------------------------------------------------------- diagnostics */
+
+.diag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.diag-caption {
+  text-align: left;
+  color: var(--fg-muted);
+  font-size: 0.82rem;
+  padding-bottom: 0.4rem;
+}
+
+.diag-table th,
+.diag-table td {
+  padding: 0.28rem 0.3rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+}
+
+.diag-table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.diag-count {
+  text-align: right;
+  width: 5rem;
+}
+
+.diag-table tfoot th,
+.diag-table tfoot td {
+  border-bottom: none;
+  font-weight: 600;
 }

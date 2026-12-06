@@ -14,6 +14,18 @@
     <div class="meta">
       <span class="meta-item" title="UDP listening port">UDP <span id="udp-port" class="mono">:&mdash;</span></span>
       <span class="meta-item" title="Dashboard address">Dashboard <span id="dashboard-url" class="mono">&mdash;</span></span>
+      <span class="meta-item" title="Encryption state">Encryption <span id="encryption-state" class="mono">&mdash;</span></span>
+    </div>
+  </div>
+
+  <div class="notices">
+    <div id="config-notice" class="notice notice-warning" role="alert" hidden>
+      <span class="notice-label">Configuration</span>
+      <span id="config-notice-text" class="notice-text"></span>
+    </div>
+    <div id="bind-errors" class="notice notice-error" role="alert" hidden>
+      <span class="notice-label">Binding</span>
+      <span id="bind-errors-text" class="notice-text"></span>
     </div>
   </div>
 </header>
@@ -41,21 +53,112 @@
     </div>
   </section>
 
-  <!-- Panels below are filled in by task P13 (encryption, settings, diagnostics).
-       The containers are kept here so that the page structure is stable. -->
-  <section class="panel panel-placeholder" id="encryption-panel" data-pending-task="P13">
+  <section class="panel" id="encryption-panel">
     <h2 class="panel-title">Encryption</h2>
-    <p class="placeholder-text">Empty container &mdash; the encryption panel is added in P13.</p>
+
+    <p class="panel-note readonly-note" id="encryption-readonly-note" hidden>
+      Read-only: the encryption settings can only be changed from the
+      computer that runs the receiver
+      (<span id="encryption-readonly-url" class="mono"></span>).
+    </p>
+
+    <div class="field">
+      <label class="field-label" for="public-key">Public key</label>
+      <div class="field-row">
+        <input id="public-key" class="mono field-input" type="text" readonly spellcheck="false" autocomplete="off">
+        <button id="copy-key" type="button" class="button">Copy</button>
+      </div>
+      <p class="field-note">Paste this key into the app on every phone.</p>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Fingerprint</span>
+      <span id="fingerprint" class="mono field-value">&mdash;</span>
+    </div>
+
+    <div class="field">
+      <label class="switch" for="require-encrypted">
+        <input id="require-encrypted" type="checkbox">
+        <span>Accept only encrypted packets</span>
+      </label>
+      <p class="field-note">
+        When this is on, plaintext packets are rejected and every phone must use
+        the public key above.
+      </p>
+    </div>
+
+    <button id="regenerate-key" type="button" class="button button-danger">
+      Regenerate key
+    </button>
   </section>
 
-  <section class="panel panel-placeholder" id="settings-panel" data-pending-task="P13">
+  <section class="panel" id="settings-panel">
     <h2 class="panel-title">Settings</h2>
-    <p class="placeholder-text">Empty container &mdash; the settings panel is added in P13.</p>
+
+    <p class="panel-note readonly-note" id="settings-readonly-note" hidden>
+      Read-only: the settings can only be changed from the computer that runs
+      the receiver
+      (<span id="settings-readonly-url" class="mono"></span>).
+    </p>
+
+    <form id="settings-form" novalidate>
+      <div class="field">
+        <label class="field-label" for="udp-port-input">UDP port</label>
+        <input id="udp-port-input" class="field-input" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="http-port-input">HTTP port</label>
+        <input id="http-port-input" class="field-input" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+      </div>
+
+      <div class="field">
+        <span class="field-label">Dashboard access</span>
+        <div class="radio-row">
+          <label class="radio">
+            <input type="radio" name="dashboard-access" value="localhost">
+            <span>This computer only</span>
+          </label>
+          <label class="radio">
+            <input type="radio" name="dashboard-access" value="lan">
+            <span>Local network</span>
+          </label>
+        </div>
+        <p class="field-note">
+          The dashboard has no password: everyone who can reach it can see the
+          devices and change the settings.
+        </p>
+      </div>
+
+      <button id="settings-save" type="submit" class="button">Apply</button>
+    </form>
+
+    <p id="settings-error" class="field-error" role="alert" hidden></p>
   </section>
 
-  <section class="panel panel-placeholder" id="diagnostics-panel" data-pending-task="P13">
+  <section class="panel" id="diagnostics-panel">
     <h2 class="panel-title">Diagnostics</h2>
-    <p class="placeholder-text">Empty container &mdash; the diagnostics panel is added in P13.</p>
+
+    <table class="diag-table">
+      <caption class="diag-caption">Dropped packets by reason</caption>
+      <thead>
+        <tr>
+          <th scope="col">Reason</th>
+          <th scope="col" class="diag-count">Count</th>
+        </tr>
+      </thead>
+      <tbody id="diagnostics-body"></tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Accepted packets</th>
+          <td id="diag-accepted" class="diag-count mono">0</td>
+        </tr>
+        <tr>
+          <th scope="row">Total packets</th>
+          <td id="diag-total" class="diag-count mono">0</td>
+        </tr>
+      </tfoot>
+    </table>
   </section>
 
 </main>
