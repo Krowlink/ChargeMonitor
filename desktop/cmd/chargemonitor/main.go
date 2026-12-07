@@ -1,23 +1,28 @@
 // Command chargemonitor is the PC receiver for the ChargeMonitor project.
 //
-// It listens for UDP packets from the Android sender and serves a web
-// dashboard. This version wires the configuration, the registry, the
-// receiving pipeline and the UDP listener together; the web server and the
-// tray are added in later tasks.
+// It listens for UDP packets from the Android sender, serves a web
+// dashboard, shows a tray icon and opens the dashboard in the browser.
+//
+// The command line flags are documented in docs/desktop.md §2:
+// --no-browser, --verbose and --config.
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"net/netip"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	"github.com/kurevg/chargemonitor/desktop/internal/config"
 	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
 	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
 	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/kurevg/chargemonitor/desktop/internal/tray"
 	"github.com/kurevg/chargemonitor/desktop/internal/web"
 )
 
@@ -25,22 +30,76 @@ import (
 // -ldflags "-X main.version=<version>".
 var version = "dev"
 
+// options are the settings given on the command line
+// (docs/desktop.md §2).
+type options struct {
+	// noBrowser keeps the browser closed on start.
+	noBrowser bool
+	// verbose logs every outcome of the receiving pipeline.
+	verbose bool
+	// configPath is the configuration file to use. An empty string means
+	// the default location of the user profile.
+	configPath string
+}
+
+// parseFlags reads the command line.
+//
+// The flags of the standard flag package are accepted in the forms
+// "--no-browser", "-no-browser" and "--no-browser=true".
+func parseFlags(args []string) (options, error) {
+	fs := flag.NewFlagSet("chargemonitor", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+
+	var opts options
+	fs.BoolVar(&opts.noBrowser, "no-browser", false,
+		"do not open the dashboard in the browser on start")
+	fs.BoolVar(&opts.verbose, "verbose", false,
+		"log every outcome of the receiving pipeline")
+	fs.StringVar(&opts.configPath, "config", "",
+		"use another configuration file (development and tests only)")
+
+	if err := fs.Parse(args); err != nil {
+		return opts, err
+	}
+	if fs.NArg() > 0 {
+		return opts, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	return opts, nil
+}
+
 func main() {
 	logger := log.New(os.Stderr, "chargemonitor: ", log.LstdFlags)
 	logger.Printf("chargemonitor %s starting", version)
 
-	if err := run(logger); err != nil {
+	opts, err := parseFlags(os.Args[1:])
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			// The usage was printed by the flag package.
+			os.Exit(0)
+		}
+		logger.Printf("fatal: %v", err)
+		os.Exit(2)
+	}
+
+	if err := run(logger, opts); err != nil {
 		logger.Printf("fatal: %v", err)
 		os.Exit(1)
 	}
 }
 
-// run loads the configuration, starts the receiver and blocks until the
-// process is asked to stop.
-func run(logger *log.Logger) error {
-	cfgPath, err := config.DefaultPath()
-	if err != nil {
-		return fmt.Errorf("config path: %w", err)
+// run loads the configuration, starts the receiver, shows the tray and
+// blocks until the process is asked to stop.
+//
+// The tray **Quit** item and the SIGINT/SIGTERM signals share one
+// shutdown path: both stop the HTTP server and the UDP listener.
+func run(logger *log.Logger, opts options) error {
+	cfgPath := opts.configPath
+	if cfgPath == "" {
+		var err error
+		cfgPath, err = config.DefaultPath()
+		if err != nil {
+			return fmt.Errorf("config path: %w", err)
+		}
 	}
 	cfg, notice, err := config.Load(cfgPath)
 	if err != nil {
@@ -52,11 +111,15 @@ func run(logger *log.Logger) error {
 
 	reg := registry.New(nil, registry.DefaultMaxDevices)
 
-	// Every pipeline outcome is logged for now; P14 moves this behind the
-	// --verbose flag.
-	pipe := receiver.New(reg, nil, func(src netip.Addr, outcome receiver.Outcome) {
-		logger.Printf("packet from %s: %s", src, outcome)
-	})
+	// Every pipeline outcome is logged only in the verbose mode; without it
+	// the log holds the start, the stop and the errors.
+	var onEvent receiver.EventFunc
+	if opts.verbose {
+		onEvent = func(src netip.Addr, outcome receiver.Outcome) {
+			logger.Printf("packet from %s: %s", src, outcome)
+		}
+	}
+	pipe := receiver.New(reg, nil, onEvent)
 
 	priv, err := cfg.PrivateKey()
 	if err != nil {
@@ -109,12 +172,90 @@ func run(logger *log.Logger) error {
 	applier := newApplier(logger, cfgPath, cfg, pipe, listener, srv, cfgSource)
 	srv.SetSettingsManager(applier)
 
+	// The dashboard is opened in the browser on start unless the
+	// --no-browser flag is given (docs/desktop.md §8).
+	if !opts.noBrowser {
+		url := srv.URL()
+		if url == "" {
+			logger.Printf("the dashboard is not running, cannot open the browser")
+		} else if err := tray.OpenBrowser(url); err != nil {
+			// A failure to open the browser is only logged: the program
+			// keeps running.
+			logger.Printf("cannot open the browser: %v", err)
+		}
+	}
+
+	// The tray and the signals share one shutdown path.
+	ctl := tray.NewController()
+	stopped := make(chan struct{})
+	var stopOnce sync.Once
+	shutdown := func() {
+		stopOnce.Do(func() {
+			close(stopped)
+
+			logger.Printf("shutting down")
+			srv.Stop()
+			listener.Stop()
+			ctl.Quit()
+		})
+	}
+
+	trayOpts := tray.Options{
+		Logger:        logger,
+		Title:         "ChargeMonitor",
+		URL:           srv.URL,
+		OnlineDevices: onlineDevices(reg),
+		OpenURL: func(url string) {
+			if err := tray.OpenBrowser(url); err != nil {
+				logger.Printf("cannot open the browser: %v", err)
+			}
+		},
+		Quit: shutdown,
+	}
+
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
-	<-sigs
 
-	logger.Printf("shutting down")
-	srv.Stop()
-	listener.Stop()
+	// The tray must run on the main goroutine: the systray library locks
+	// the OS thread and builds its window and its message loop there.
+	// Every other part of the program runs in goroutines, so the main
+	// goroutine waits for the tray here.
+	go func() {
+		select {
+		case sig := <-sigs:
+			logger.Printf("got signal %s", sig)
+			shutdown()
+		case <-stopped:
+		}
+	}()
+
+	if err := tray.Run(trayOpts, ctl); err != nil {
+		// The tray cannot be created: the program continues headless and
+		// prints the dashboard URL (docs/desktop.md §8).
+		logger.Printf("no tray icon: %v", err)
+		if url := srv.URL(); url != "" {
+			logger.Printf("dashboard at %s", url)
+		}
+		<-stopped
+		return nil
+	}
+
+	// The tray stopped on its own (the user picked **Quit** or the shell
+	// closed it): the program stops with it.
+	shutdown()
 	return nil
+}
+
+// onlineDevices returns a function that counts the devices that are
+// online.
+func onlineDevices(reg *registry.Registry) func() int {
+	return func() int {
+		n := 0
+		for _, d := range reg.Snapshot() {
+			if d.Online {
+				n++
+			}
+		}
+		return n
+	}
 }

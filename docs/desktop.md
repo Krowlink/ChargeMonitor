@@ -82,7 +82,7 @@ Settings apply live: a new UDP port rebinds the listener; a new HTTP port or acc
 
 Single page, vanilla HTML/CSS/JS (no build step), polling `/api/devices` and `/api/status` every 2 s. English only; responsive for narrow screens.
 
-- **Header:** listening status (`UDP :8888`), dashboard URL, encryption state, and a notice if the config was reset (`config_notice`).
+- **Header:** listening status (`UDP :8888`), dashboard URL, encryption state, a notice if the config was reset (`config_notice`), and an error banner if a port could not be bound (`bind_errors`).
 - **Device cards** (the successor of the vertical progress bars of the prototype): vertical battery bar with percentage, a distinct indicator per `state` (`charging`, `full`, `not_charging`, `discharging`), display name, source IP, "last seen X s/min ago". Levels ≤ 20 % are highlighted. Offline devices are greyed out and keep the last known level.
 - **Remove** button on each card.
 - **Encryption panel:** public key with a Copy button, fingerprint, "Accept only encrypted packets" toggle, "Regenerate key" with a confirmation warning that every phone must be updated.
@@ -96,6 +96,8 @@ Single page, vanilla HTML/CSS/JS (no build step), polling `/api/devices` and `/a
 - Windows: works out of the box.
 - Linux: best-effort. Some desktop environments need an extension or an AppIndicator host (for example GNOME). If the tray cannot be created, the program continues headless and prints the dashboard URL.
 - By default the dashboard opens in the default browser on start unless `--no-browser` is given. There is no autostart.
+
+The tray uses `fyne.io/systray` v1.12.2. On Windows it creates a hidden `SystrayClass` window and registers the icon with `Shell_NotifyIconW`; the icon must be an `.ico` file, so the program embeds a generated `icon.ico` (16×16 and 32×32). On Linux it speaks the StatusNotifierItem specification over D-Bus (`github.com/godbus/dbus/v5` v5.1.0) and the icon must be a PNG, so the program embeds a generated `icon.png`; the session bus and the `org.kde.StatusNotifierWatcher` service are checked before the icon is created, and the program continues headless when either is missing. The library locks the OS thread in its `init` function, so the tray must run on the main goroutine; the library needs no cgo on Windows or Linux. The library version is pinned in `desktop/go.mod`.
 
 ## 9. Build and run
 
