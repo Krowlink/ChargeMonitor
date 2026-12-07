@@ -4,7 +4,8 @@
 // dashboard, shows a tray icon and opens the dashboard in the browser.
 //
 // The command line flags are documented in docs/desktop.md §2:
-// --no-browser, --verbose and --config.
+// --no-browser, --verbose and --config. The extra --version flag prints
+// the build version and exits.
 package main
 
 import (
@@ -40,6 +41,8 @@ type options struct {
 	// configPath is the configuration file to use. An empty string means
 	// the default location of the user profile.
 	configPath string
+	// versionOnly prints the version and exits.
+	versionOnly bool
 }
 
 // parseFlags reads the command line.
@@ -57,6 +60,8 @@ func parseFlags(args []string) (options, error) {
 		"log every outcome of the receiving pipeline")
 	fs.StringVar(&opts.configPath, "config", "",
 		"use another configuration file (development and tests only)")
+	fs.BoolVar(&opts.versionOnly, "version", false,
+		"print the version and exit")
 
 	if err := fs.Parse(args); err != nil {
 		return opts, err
@@ -68,23 +73,71 @@ func parseFlags(args []string) (options, error) {
 }
 
 func main() {
-	logger := log.New(os.Stderr, "chargemonitor: ", log.LstdFlags)
-	logger.Printf("chargemonitor %s starting", version)
-
 	opts, err := parseFlags(os.Args[1:])
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			// The usage was printed by the flag package.
 			os.Exit(0)
 		}
-		logger.Printf("fatal: %v", err)
+		// The command line is not usable, so there is no log yet.
+		fmt.Fprintf(os.Stderr, "chargemonitor: fatal: %v\n", err)
 		os.Exit(2)
 	}
+
+	// The version is printed on stdout: the Windows build has no console,
+	// so a user who runs it from a shell sees the answer there.
+	if opts.versionOnly {
+		fmt.Printf("chargemonitor %s\n", version)
+		// The GUI build has no console, so the version is written to the
+		// log file as well.
+		logVersion(opts.configPath, version)
+		return
+	}
+
+	logger, closeLog, err := newLogger(opts.configPath)
+	if err != nil {
+		// The log file could not be opened: fall back to stderr and say
+		// so, the program keeps running.
+		fmt.Fprintf(os.Stderr, "chargemonitor: cannot open the log file: %v\n", err)
+		logger = log.New(os.Stderr, "chargemonitor: ", log.LstdFlags)
+	}
+	defer closeLog()
 
 	if err := run(logger, opts); err != nil {
 		logger.Printf("fatal: %v", err)
 		os.Exit(1)
 	}
+}
+
+// newLogger opens the log destination of the platform and returns a logger
+// that writes to it.
+//
+// On Windows the log is a file in the config directory, because the GUI
+// build has no console; on the other platforms it is stderr
+// (docs/desktop.md §9). The first line of the log holds the version and
+// the path of the configuration file.
+func newLogger(configPath string) (*log.Logger, func(), error) {
+	cfgPath := configPath
+	if cfgPath == "" {
+		var err error
+		cfgPath, err = config.DefaultPath()
+		if err != nil {
+			return nil, nil, fmt.Errorf("config path: %w", err)
+		}
+	}
+
+	writer, closeLog, note, err := openLog(cfgPath)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	logger := log.New(writer, "chargemonitor: ", log.LstdFlags)
+	// The first line of the log holds the version and the config path.
+	logger.Printf("chargemonitor %s starting, config %s", version, cfgPath)
+	if note != "" {
+		logger.Printf("%s", note)
+	}
+	return logger, closeLog, nil
 }
 
 // run loads the configuration, starts the receiver, shows the tray and

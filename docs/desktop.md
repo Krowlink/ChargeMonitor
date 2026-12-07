@@ -20,6 +20,7 @@ Shutdown (tray **Quit**, SIGINT/SIGTERM): close the UDP socket and the HTTP serv
 | `--no-browser` | Do not open the dashboard on start |
 | `--verbose` | Log every accepted and dropped packet |
 | `--config <path>` | Use another config file; intended for tests and development, not documented for end users |
+| `--version` | Print the program version and exit |
 
 ## 3. Configuration file
 
