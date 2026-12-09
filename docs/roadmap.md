@@ -52,6 +52,7 @@ PC (M1–M5) and Android (M6–M8) are independent after M2 and share only `prot
 - [ ] Invalid name, IP, port and key are rejected at Save with inline errors; a stored invalid key prevents Start (no plaintext fallback).
 - [ ] A corrupted DataStore resets to defaults without crashing.
 - [ ] Works on Android 5.x and on the newest Android available for testing (notification permission flow on 13+).
+- [ ] Encrypted sending works from the **release** APK (built by `assembleRelease`, not only the debug build): with the public key set, packets are accepted by the PC with "accept only encrypted" on. This checks that code minification, if enabled, does not break Lazysodium or JNA.
 - [ ] No `Toast` is created from the service.
 
 **End to end**

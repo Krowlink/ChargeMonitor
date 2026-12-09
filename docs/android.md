@@ -119,6 +119,12 @@ Failure handling:
 
 AndroidX: core-ktx, activity-compose, Compose BOM (ui, material3, tooling), lifecycle-viewmodel-compose, lifecycle-runtime-compose, datastore-preferences, kotlinx-coroutines-android. Sealed box: [Lazysodium for Android](https://github.com/terl/lazysodium-android) (with JNA). Check its compatibility with minSdk 21 and the APK size impact at implementation time, and record the result here.
 
+Pinned versions (see `android/gradle/libs.versions.toml`): core-ktx 1.17.0, activity-compose 1.11.0, Compose BOM 2025.09.01, lifecycle 2.9.4, datastore-preferences 1.1.7, kotlinx-coroutines-android 1.11.0, Lazysodium 5.1.0, JNA 5.19.1, org.json:json 20260814, JUnit 4.13.2, kotlinx-coroutines-test 1.11.0. The versions are the newest that still support `minSdk = 21`: from activity-compose 1.12.0, core-ktx 1.18.0, Compose 1.10.x and datastore-preferences 1.2.0 on, the published AARs declare `minSdkVersion` 23 or 24. Lazysodium 5.1.0 declares `minSdkVersion 19`, so it is compatible with 21.
+
+Lazysodium 5.2.0 (the current release) cannot be used: it and its `resource-loader` 2.1.0 dependency are compiled for Java 21 (class file version 65), while the project builds and tests on Java 17 (CI). 5.1.0 is the newest version built for Java 8 (class file version 52); its public API is identical to 5.2.0. The unit tests use `lazysodium-java` 5.1.0 with `jna` 5.19.1; the app uses `lazysodium-android` 5.1.0 with the same JNA version.
+
+Debug APK size: 9,560,706 bytes before the new dependencies, 13,743,232 bytes after. The increase comes from `libsodium.so` (about 1.4 MB for the four ABIs) and the JNA dispatch library (about 0.9 MB for the four ABIs).
+
 ## 9. Tests
 
 - **Unit (JUnit):** packet JSON encoding and field limits; validation of name, IP, port and key; `state` mapping; fingerprint; broadcast address math (`ip | ~mask` for several prefix lengths); change detection and send coalescing; sealed-box decryption of the shared vector from `testdata/protocol/`; handling of a corrupted or invalid stored configuration.
