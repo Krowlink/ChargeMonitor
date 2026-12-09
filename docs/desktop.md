@@ -1,6 +1,6 @@
 # PC receiver
 
-[Go](https://go.dev), one executable for Windows 10+ (amd64) and Linux (amd64). Module in `desktop/` with module path `github.com/kurevg/chargemonitor/desktop`. Pin the Go version in `go.mod` at implementation time. Dependencies are kept minimal: standard library for UDP/HTTP/JSON/embed, `golang.org/x/crypto/nacl/box`, and [`fyne.io/systray`](https://github.com/fyne-io/systray) for the tray (verify the current state of the library and its Windows/Linux requirements at implementation time). Protocol: `protocol.md`.
+[Go](https://go.dev), one executable for Windows 10+ (amd64) and Linux (amd64). Module in `desktop/` with module path `github.com/krowlink/chargemonitor/desktop`. Pin the Go version in `go.mod` at implementation time. Dependencies are kept minimal: standard library for UDP/HTTP/JSON/embed, `golang.org/x/crypto/nacl/box`, and [`fyne.io/systray`](https://github.com/fyne-io/systray) for the tray (verify the current state of the library and its Windows/Linux requirements at implementation time). Protocol: `protocol.md`.
 
 ## 1. Process structure
 

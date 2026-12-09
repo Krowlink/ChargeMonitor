@@ -34,7 +34,7 @@ Each Android phone or tablet runs a small background service that sends its batt
 
 ## Quick start
 
-1. **PC:** download the binary for your OS from [GitHub Releases](https://github.com/kurevg/chargemonitor/releases) and run it. A tray icon appears and the dashboard opens at `http://localhost:8080`. Allow the program through the firewall when prompted (inbound UDP 8888).
+1. **PC:** download the binary for your OS from [GitHub Releases](https://github.com/krowlink/chargemonitor/releases) and run it. A tray icon appears and the dashboard opens at `http://localhost:8080`. Allow the program through the firewall when prompted (inbound UDP 8888).
 2. **Android:** install the APK from the same release page, open the app, enter a device name and press **Start**. Allow notifications when asked.
 3. The device appears on the dashboard within seconds.
 

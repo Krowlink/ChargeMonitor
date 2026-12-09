@@ -1,4 +1,4 @@
-package io.github.kurevg.chargemonitor
+package io.github.krowlink.chargemonitor
 
 import org.junit.Test
 

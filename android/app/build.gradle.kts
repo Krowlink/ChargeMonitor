@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "io.github.kurevg.chargemonitor"
+    namespace = "io.github.krowlink.chargemonitor"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "io.github.kurevg.chargemonitor"
+        applicationId = "io.github.krowlink.chargemonitor"
         minSdk = 21
         targetSdk = 37
         versionCode = 1

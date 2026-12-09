@@ -17,12 +17,12 @@ Create the project in [Android Studio](https://developer.android.com/studio) wit
 |---|---|
 | Template | **Empty Activity** (the Compose template; not "Empty Views Activity") |
 | Name | `ChargeMonitor` |
-| Package name | `io.github.kurevg.chargemonitor` (see `architecture.md` §7 for the identifier rules) |
+| Package name | `io.github.krowlink.chargemonitor` (see `architecture.md` §7 for the identifier rules) |
 | Language | Kotlin |
 | Minimum SDK | API 21 |
 | Build configuration language | Kotlin DSL (`build.gradle.kts`) |
 
-`namespace` and `applicationId` in `app/build.gradle.kts` are both `io.github.kurevg.chargemonitor`. `applicationId` identifies the app on the device and is the key for its data; it must not change after the first installation. Check after creation: `compose = true` under `buildFeatures`, `minSdk = 21`, and no `layout/activity_main.xml` in `res`.
+`namespace` and `applicationId` in `app/build.gradle.kts` are both `io.github.krowlink.chargemonitor`. `applicationId` identifies the app on the device and is the key for its data; it must not change after the first installation. Check after creation: `compose = true` under `buildFeatures`, `minSdk = 21`, and no `layout/activity_main.xml` in `res`.
 
 Dependencies and versions (Compose BOM, activity-compose, lifecycle, DataStore, coroutines, Lazysodium with its JNA dependency) are added by the agent and pinned in `gradle/libs.versions.toml`.
 

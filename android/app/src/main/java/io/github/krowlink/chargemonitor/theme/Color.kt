@@ -1,4 +1,4 @@
-package io.github.kurevg.chargemonitor.ui.theme
+package io.github.krowlink.chargemonitor.theme
 
 import androidx.compose.ui.graphics.Color
 

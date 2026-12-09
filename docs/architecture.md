@@ -62,7 +62,7 @@ All decisions below are accepted.
 | D23 | Deferred | Android receiver tab and PC desktop notifications are not part of v1 |
 | D24 | Distribution | GitHub Releases only; English only; license added by GitHub |
 | D25 | Timestamps | The packet carries no timestamp; `last_seen` is the arrival time on the PC |
-| D26 | Naming | Project `ChargeMonitor`; repository `chargemonitor`; Android `applicationId` and `namespace` `io.github.kurevg.chargemonitor`; Go module `github.com/kurevg/chargemonitor/desktop` |
+| D26 | Naming | Project `ChargeMonitor`; repository `chargemonitor`; Android `applicationId` and `namespace` `io.github.krowlink.chargemonitor`; Go module `github.com/krowlink/chargemonitor/desktop` |
 
 ## 4. Constants
 
@@ -120,7 +120,7 @@ chargemonitor/
 │       └── src/
 │           ├── main/
 │           │   ├── AndroidManifest.xml
-│           │   ├── java/io/github/kurevg/chargemonitor/
+│           │   ├── java/io/github/krowlink/chargemonitor/
 │           │   │   ├── ui/           # MainActivity, MainScreen (Compose), MainViewModel, theme
 │           │   │   ├── service/      # SenderService, HeartbeatReceiver (watchdog), notification helper, SenderStatusHolder
 │           │   │   ├── battery/      # BatteryMonitor (ACTION_BATTERY_CHANGED)
