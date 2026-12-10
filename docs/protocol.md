@@ -30,6 +30,8 @@ Datagrams larger than 1024 bytes are dropped (`too_large`). Typical plaintext si
 {"v":1,"uid":"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10","name":"Pixel 7","level":73,"state":"charging","seq":1042,"interval":300}
 ```
 
+The order of the fields is not significant for the receiver; the Android sender writes them in the order shown above.
+
 | Field | Type | Rules |
 |---|---|---|
 | `v` | integer | Must be `1`. Other values are dropped (`bad_field`). |

@@ -218,6 +218,20 @@
         "interval": 7200
       },
       "note": "Above the clamp range: accepted, the raw value is returned."
+    },
+    {
+      "name": "name_with_quote_and_backslash",
+      "input": "{\"v\":1,\"uid\":\"3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10\",\"name\":\"Tab \\\"7\\\" \\\\ Kids\",\"level\":55,\"state\":\"discharging\",\"seq\":3,\"interval\":300}",
+      "expect": {
+        "v": 1,
+        "uid": "3f2c9a1e-7b44-4c1d-9a5e-0d2b6c8e1f10",
+        "name": "Tab \"7\" \\ Kids",
+        "level": 55,
+        "state": "discharging",
+        "seq": 3,
+        "interval": 300
+      },
+      "note": "A double quote and a backslash in the name are escaped in the JSON text and must decode to the exact original characters."
     }
   ]
 }

@@ -36,9 +36,9 @@ One Compose screen (`MainScreen`) driven by `MainViewModel`. Layout:
 
 | Element | Details |
 |---|---|
-| Device name | Text, required, trimmed, 1–32 chars. Prefilled with `Build.MODEL` on first launch. |
+| Device name | Text, required, trimmed, 1–32 chars. Prefilled with `Build.MODEL` on first launch. The trimmed value is what is stored and sent.|
 | Target mode | **Broadcast (auto)** (default) or **Manual IP**. |
-| Manual IP | IPv4 literal only (`a.b.c.d`, each part 0–255). Enabled only in Manual mode. Validated locally without DNS. |
+| Manual IP | IPv4 literal only (`a.b.c.d`, each part 0–255). Enabled only in Manual mode. Validated locally without DNS. Parts with leading zeros (for example `010.0.0.1`) are rejected.|
 | UDP port | Number, default 8888, range 1024–65535. |
 | Public key | Optional. Standard base64 of a 32-byte X25519 public key. Empty = plaintext. After a valid key is entered, the app shows its fingerprint (`A1B2-C3D4-E5F6`). Invalid input shows an inline error. |
 | Save | Validates and stores the settings. Disabled while the service is running. |
