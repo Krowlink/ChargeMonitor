@@ -27,8 +27,8 @@ import kotlinx.coroutines.sync.withLock
  * Reads and writes the sender settings in a Preferences DataStore (docs/android.md §6,
  * docs/architecture.md D4 and D20).
  *
- * The store holds the keys `uid`, `name`, `target_mode`, `manual_ip`, `udp_port`, `public_key`
- * and `running`.
+ * The store holds the keys `uid`, `name`, `target_mode`, `manual_ip`, `udp_port`, `public_key`,
+ * `running` and `battery_prompt_shown`.
  *
  * Failure handling:
  * - a missing store yields the defaults and a newly generated `uid`;
@@ -99,6 +99,27 @@ class SettingsRepository(
     /** Writes the `running` flag; the service sets it to true at Start and to false at Stop. */
     suspend fun setRunning(running: Boolean) {
         dataStore.edit { preferences -> preferences[KEY_RUNNING] = running }
+    }
+
+    /**
+     * The flag that remembers that the battery optimization prompt was shown (docs/android.md §5.1).
+     *
+     * The prompt is shown only once, so the flag is written when the dialog appears, and not
+     * only when the user agrees to open the system screen.
+     */
+    val batteryPromptShown: Flow<Boolean> = dataStore.data
+        .catch { throwable ->
+            if (throwable is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw throwable
+            }
+        }
+        .map { preferences -> preferences[KEY_BATTERY_PROMPT_SHOWN] ?: false }
+
+    /** Writes the flag of the battery optimization prompt. */
+    suspend fun setBatteryPromptShown(shown: Boolean) {
+        dataStore.edit { preferences -> preferences[KEY_BATTERY_PROMPT_SHOWN] = shown }
     }
 
     /** The current settings, read once. */
@@ -183,5 +204,6 @@ class SettingsRepository(
         val KEY_UDP_PORT = intPreferencesKey("udp_port")
         val KEY_PUBLIC_KEY = stringPreferencesKey("public_key")
         val KEY_RUNNING = booleanPreferencesKey("running")
+        val KEY_BATTERY_PROMPT_SHOWN = booleanPreferencesKey("battery_prompt_shown")
     }
 }

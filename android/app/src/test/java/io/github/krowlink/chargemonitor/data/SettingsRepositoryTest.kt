@@ -223,4 +223,26 @@ class SettingsRepositoryTest {
         assertFalse(repository.currentSettings().running)
         scope.closeStore()
     }
+
+    @Test
+    fun batteryPromptFlagIsFalseByDefault() = runTest {
+        val scope = storeScope()
+        val repository = newRepository(scope, newStoreFile())
+
+        assertFalse(repository.batteryPromptShown.first())
+        scope.closeStore()
+    }
+
+    @Test
+    fun batteryPromptFlagRoundTrips() = runTest {
+        val scope = storeScope()
+        val repository = newRepository(scope, newStoreFile())
+
+        repository.setBatteryPromptShown(true)
+        assertTrue(repository.batteryPromptShown.first())
+
+        repository.setBatteryPromptShown(false)
+        assertFalse(repository.batteryPromptShown.first())
+        scope.closeStore()
+    }
 }

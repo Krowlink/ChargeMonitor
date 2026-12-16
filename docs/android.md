@@ -103,6 +103,7 @@ DataStore Preferences keys:
 | `udp_port` | Int | 8888 |
 | `public_key` | String (base64) | empty |
 | `running` | Boolean | false |
+| `battery_prompt_shown` | Boolean | false |
 
 Failure handling:
 - **Store missing:** defaults are used; a new `uid` is generated.

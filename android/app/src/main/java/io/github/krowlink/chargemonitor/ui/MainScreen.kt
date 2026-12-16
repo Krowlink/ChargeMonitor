@@ -1,10 +1,13 @@
 package io.github.krowlink.chargemonitor.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -58,8 +62,9 @@ data class MainScreenCallbacks(
 /**
  * The one screen of the app (docs/android.md §3; docs/architecture.md D21).
  *
- * The layout is a single vertically scrollable column, so that the same code works in the
- * portrait and in the landscape orientation: in the landscape the column simply scrolls.
+ * The layout follows the current orientation: in the portrait it is a single vertically
+ * scrollable column, in the landscape two panes side by side, each vertically scrollable:
+ * the settings on the left, the status and the buttons on the right.
  *
  * The window insets are handled by the [Scaffold] and by [Modifier.imePadding], so that no
  * content is hidden under the system bars or under the keyboard.
@@ -76,47 +81,137 @@ fun MainScreen(
     storedSettings: Settings? = null,
     modifier: Modifier = Modifier
 ) {
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            if (landscape) {
+                LandscapeLayout(state, callbacks, storedSettings)
+            } else {
+                PortraitLayout(state, callbacks, storedSettings)
+            }
+        }
+    }
+}
+
+/**
+ * The portrait layout: one vertically scrollable column (docs/android.md §3).
+ *
+ * The order of the elements is the same as in the landscape: the settings first, then the
+ * buttons, then the status.
+ */
+@Composable
+private fun PortraitLayout(
+    state: MainUiState,
+    callbacks: MainScreenCallbacks,
+    storedSettings: Settings?
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Title()
+        SettingsPane(state, callbacks)
+        ActionPane(state, callbacks, storedSettings)
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/**
+ * The landscape layout: two panes side by side (docs/android.md §3).
+ *
+ * The settings are on the left, the status and the buttons on the right. Both panes scroll
+ * on their own, so that every control stays reachable with the keyboard open.
+ */
+@Composable
+private fun LandscapeLayout(
+    state: MainUiState,
+    callbacks: MainScreenCallbacks,
+    storedSettings: Settings?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Title()
+            SettingsPane(state, callbacks)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
-            DeviceNameField(state, callbacks)
-            TargetModeField(state, callbacks)
-            ManualIpField(state, callbacks)
-            PortField(state, callbacks)
-            PublicKeyField(state, callbacks)
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            ActionButtons(state, callbacks)
-
-            if (storedSettings != null && hasUnsavedChanges(storedSettings, state)) {
-                Text(
-                    text = stringResource(R.string.hint_unsaved_changes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            StatusLine(state)
-            DeviceIdLine(state)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ActionPane(state, callbacks, storedSettings)
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+/** The name of the app, shown at the top of the screen. */
+@Composable
+private fun Title() {
+    Text(
+        text = stringResource(R.string.app_name),
+        style = MaterialTheme.typography.headlineSmall
+    )
+}
+
+/** The settings pane: the fields the user fills in (docs/android.md §3). */
+@Composable
+private fun SettingsPane(state: MainUiState, callbacks: MainScreenCallbacks) {
+    DeviceNameField(state, callbacks)
+    TargetModeField(state, callbacks)
+    ManualIpField(state, callbacks)
+    PortField(state, callbacks)
+    PublicKeyField(state, callbacks)
+}
+
+/** The action pane: the buttons, the status line and the device id (docs/android.md §3). */
+@Composable
+private fun ActionPane(
+    state: MainUiState,
+    callbacks: MainScreenCallbacks,
+    storedSettings: Settings?
+) {
+    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+    ActionButtons(state, callbacks)
+
+    if (storedSettings != null && hasUnsavedChanges(storedSettings, state)) {
+        Text(
+            text = stringResource(R.string.hint_unsaved_changes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+
+    StatusLine(state)
+    DeviceIdLine(state)
 }
 
 /** The device name field: required, 1..32 characters (docs/android.md §3). */
