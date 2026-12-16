@@ -1,3 +1,26 @@
 <resources>
     <string name="app_name">ChargeMonitor</string>
+
+    <string name="label_device_name">Device name</string>
+    <string name="label_target_mode">Target</string>
+    <string name="target_mode_broadcast">Broadcast (auto)</string>
+    <string name="target_mode_manual">Manual IP</string>
+    <string name="label_manual_ip">Manual IP address</string>
+    <string name="label_udp_port">UDP port</string>
+    <string name="label_public_key">Public key (base64)</string>
+    <string name="fingerprint_of">Fingerprint: %1$s</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="hint_unsaved_changes">Unsaved changes. Press Save before Start.</string>
+
+    <string name="label_status">Status</string>
+    <string name="label_device_id">Device ID</string>
+    <string name="status_stopped">Stopped</string>
+    <string name="status_waiting_for_wifi">Waiting for Wi-Fi</string>
+    <string name="status_running">Running</string>
+    <string name="status_running_last_sent"> · last sent %1$s</string>
+    <string name="status_running_level"> · %1$d %%</string>
+    <string name="status_error">Error: %1$s</string>
 </resources>
