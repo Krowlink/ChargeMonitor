@@ -350,13 +350,13 @@ private fun ActionButtons(state: MainUiState, callbacks: MainScreenCallbacks) {
             Text(stringResource(R.string.action_save))
         }
         Button(
-            onClick = if (state.senderStatus.isRunning) callbacks.onStop else callbacks.onStart,
-            enabled = if (state.senderStatus.isRunning) state.canStop else state.canStart,
+            onClick = if (state.serviceAlive) callbacks.onStop else callbacks.onStart,
+            enabled = if (state.serviceAlive) state.canStop else state.canStart,
             modifier = Modifier.weight(1f)
         ) {
             Text(
                 stringResource(
-                    if (state.senderStatus.isRunning) R.string.action_stop else R.string.action_start
+                    if (state.serviceAlive) R.string.action_stop else R.string.action_start
                 )
             )
         }
@@ -463,6 +463,7 @@ private fun MainScreenStoppedPreview() {
                 deviceId = "A1B2C3D4",
                 senderStatus = SenderStatus.Stopped,
                 statusText = MainUiState.STATUS_STOPPED,
+                serviceAlive = false,
                 canStart = true
             ),
             callbacks = MainScreenCallbacks()
@@ -490,6 +491,7 @@ private fun MainScreenRunningPreview() {
                 deviceId = "A1B2C3D4",
                 senderStatus = status,
                 statusText = MainUiState.statusTextOf(status),
+                serviceAlive = true,
                 canStart = false
             ),
             callbacks = MainScreenCallbacks()

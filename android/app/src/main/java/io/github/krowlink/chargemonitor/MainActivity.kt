@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.krowlink.chargemonitor.data.Settings
 import io.github.krowlink.chargemonitor.data.SettingsRepository
-import io.github.krowlink.chargemonitor.service.StubSenderController
+import io.github.krowlink.chargemonitor.service.RealSenderController
 import io.github.krowlink.chargemonitor.theme.ChargeMonitorTheme
 import io.github.krowlink.chargemonitor.ui.BatteryOptimizationDialog
 import io.github.krowlink.chargemonitor.ui.MainScreen
@@ -47,8 +47,8 @@ class MainActivity : ComponentActivity() {
             ChargeMonitorTheme {
                 val repository = remember { SettingsRepository.create(applicationContext) }
 
-                // The real controller starts the foreground service and arrives in a later step.
-                val controller = remember { StubSenderController() }
+                // The controller starts and stops the foreground service of the sender.
+                val controller = remember { RealSenderController(applicationContext) }
 
                 val viewModel: MainViewModel = viewModel(
                     factory = MainViewModelFactory(repository, controller)

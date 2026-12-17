@@ -45,6 +45,9 @@ class MainViewModel(
     /** True once the form draft was filled with the stored settings. */
     private var draftLoaded = false
 
+    /** True once the stored `running` flag was checked against the alive service. */
+    private var reconciled = false
+
     init {
         viewModelScope.launch {
             repository.settings.collect { settings ->
@@ -62,6 +65,7 @@ class MainViewModel(
                         ).validated()
                     }
                 }
+                reconcileRunningFlag(settings)
                 updateCanStart()
             }
         }
@@ -73,6 +77,12 @@ class MainViewModel(
                         statusText = MainUiState.statusTextOf(status)
                     )
                 }
+                updateCanStart()
+            }
+        }
+        viewModelScope.launch {
+            holder.serviceAlive.collect { alive ->
+                _uiState.update { current -> current.copy(serviceAlive = alive) }
                 updateCanStart()
             }
         }
@@ -143,6 +153,29 @@ class MainViewModel(
         controller.stop()
     }
 
+    /**
+     * Checks the stored `running` flag against the alive service (docs/android.md §5 item 3).
+     *
+     * When the app is opened and the flag is true while the service is not alive, the flag is
+     * cleared and the screen shows `Stopped`: the sender does not run any more and it is not
+     * started silently.
+     *
+     * The check is done only once, when the screen reads the stored settings for the first time.
+     */
+    private fun reconcileRunningFlag(settings: Settings) {
+        if (reconciled) {
+            return
+        }
+        reconciled = true
+        if (!Reconciliation.needsFlagClear(settings.running, holder.serviceAlive.value)) {
+            return
+        }
+        viewModelScope.launch {
+            repository.setRunning(false)
+            holder.setStopped()
+        }
+    }
+
     /** Applies a change of the draft and validates it again. */
     private fun updateDraft(change: (MainUiState) -> MainUiState) {
         _uiState.update { current -> change(current).validated() }
@@ -152,7 +185,7 @@ class MainViewModel(
     private fun updateCanStart() {
         val valid = storedSettings?.let { isValid(it) } == true
         _uiState.update { current ->
-            current.copy(canStart = valid && !current.senderStatus.isRunning)
+            current.copy(canStart = valid && !current.serviceAlive)
         }
     }
 
@@ -253,6 +286,24 @@ class MainViewModel(
         private fun messageOf(result: ValidationResult): String? =
             (result as? ValidationResult.Invalid)?.message
     }
+}
+
+/**
+ * The reconciliation of the stored `running` flag when the app is opened
+ * (docs/android.md §5 item 3).
+ *
+ * The rule is pure, so that it can be unit tested without an Android device.
+ */
+object Reconciliation {
+
+    /**
+     * True when the stored `running` flag must be cleared.
+     *
+     * The flag is cleared when it is true while the service is not alive: the sender was
+     * stopped, or the process was killed and the service was not restarted.
+     */
+    fun needsFlagClear(storedRunning: Boolean, serviceAlive: Boolean): Boolean =
+        storedRunning && !serviceAlive
 }
 
 /**

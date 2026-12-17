@@ -55,6 +55,15 @@ data class MainUiState(
     val statusText: String = STATUS_STOPPED,
 
     /**
+     * True while the foreground service is alive.
+     *
+     * The button of the screen and the state of the fields follow this flag and not the type of
+     * [senderStatus]: an [SenderStatus.Error] that is published while the service keeps running
+     * must not enable the fields and must not turn the Stop button into a Start button.
+     */
+    val serviceAlive: Boolean = false,
+
+    /**
      * True when the Start button is enabled.
      *
      * The Start button depends on the STORED settings, not on the draft: the user must save the
@@ -65,7 +74,7 @@ data class MainUiState(
 
     /** True while the sender runs: the settings fields are then read only. */
     val fieldsEnabled: Boolean
-        get() = !senderStatus.isRunning
+        get() = !serviceAlive
 
     /** True when the manual IP field is editable: only in the manual mode. */
     val manualIpEnabled: Boolean
@@ -81,7 +90,7 @@ data class MainUiState(
 
     /** True when the Stop button is enabled: the sender runs. */
     val canStop: Boolean
-        get() = senderStatus.isRunning
+        get() = serviceAlive
 
     companion object {
 

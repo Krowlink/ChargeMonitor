@@ -28,4 +28,10 @@
     <string name="battery_prompt_message">Android may slow down or stop the app in the background, so the battery status stops being sent. You can exempt ChargeMonitor from the battery optimizations. This is optional: the sender works either way.</string>
     <string name="action_open_battery_settings">Open settings</string>
     <string name="action_dismiss_battery_prompt">Not now</string>
+
+    <string name="notification_channel_name">Sender</string>
+    <string name="notification_title">ChargeMonitor</string>
+    <string name="notification_sending_to">Sending battery status to %1$s</string>
+    <string name="notification_target_broadcast">Broadcast</string>
+    <string name="notification_action_stop">Stop</string>
 </resources>

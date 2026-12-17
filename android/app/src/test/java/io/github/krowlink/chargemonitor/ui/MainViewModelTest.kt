@@ -229,10 +229,35 @@ class MainViewModelTest {
         val viewModel = newViewModel(repository, controller, holder)
         advanceUntilIdle()
 
+        holder.setServiceAlive(true)
         holder.setRunning(1_000L, 73, State.CHARGING)
         advanceUntilIdle()
 
         assertFalse("the sender runs", viewModel.uiState.value.canStart)
+    }
+
+    @Test
+    fun anErrorWhileTheServiceRunsKeepsTheServiceRunning() = runTest {
+        val repository = newRepository()
+        val controller = RecordingSenderController()
+        val holder = SenderStatusHolder()
+        val viewModel = newViewModel(repository, controller, holder)
+        advanceUntilIdle()
+
+        holder.setServiceAlive(true)
+        holder.setRunning(1_000L, 73, State.CHARGING)
+        advanceUntilIdle()
+
+        // An error is published while the service keeps running.
+        holder.setError("invalid public key")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Error: invalid public key", state.statusText)
+        assertTrue("the service still runs", state.serviceAlive)
+        assertFalse("the fields stay read only", state.fieldsEnabled)
+        assertTrue("the button stays a Stop button", state.canStop)
+        assertFalse("the Start button is not shown", state.canStart)
     }
 
     @Test
@@ -291,6 +316,7 @@ class MainViewModelTest {
             viewModel.uiState.value.fieldsEnabled
         )
 
+        holder.setServiceAlive(true)
         holder.setRunning(1_000L, 73, State.CHARGING)
         advanceUntilIdle()
 
@@ -300,6 +326,39 @@ class MainViewModelTest {
         )
         assertFalse("the manual field too", viewModel.uiState.value.manualIpEnabled)
         assertFalse("the settings cannot be saved", viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun theStoredFlagIsClearedWhenTheServiceIsNotAlive() = runTest {
+        val repository = newRepository()
+        repository.setRunning(true)
+        val controller = RecordingSenderController()
+        val holder = SenderStatusHolder()
+        val viewModel = newViewModel(repository, controller, holder)
+        advanceUntilIdle()
+
+        // The app is opened while the flag is true, but no service is alive.
+        assertFalse(
+            "the flag is cleared",
+            repository.currentSettings().running
+        )
+        assertEquals(MainUiState.STATUS_STOPPED, viewModel.uiState.value.statusText)
+    }
+
+    @Test
+    fun theStoredFlagIsKeptWhenTheServiceIsAlive() = runTest {
+        val repository = newRepository()
+        repository.setRunning(true)
+        val controller = RecordingSenderController()
+        val holder = SenderStatusHolder()
+        holder.setServiceAlive(true)
+        val viewModel = newViewModel(repository, controller, holder)
+        advanceUntilIdle()
+
+        assertTrue(
+            "the service is alive: the flag stays",
+            repository.currentSettings().running
+        )
     }
 
     @Test
