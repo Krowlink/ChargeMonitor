@@ -9,15 +9,21 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import io.github.krowlink.chargemonitor.R
+import io.github.krowlink.chargemonitor.battery.BatteryMonitor
+import io.github.krowlink.chargemonitor.battery.BatteryReading
 import io.github.krowlink.chargemonitor.data.PublicKeyStatus
 import io.github.krowlink.chargemonitor.data.Settings
 import io.github.krowlink.chargemonitor.data.SettingsRepository
 import io.github.krowlink.chargemonitor.data.TargetMode
+import io.github.krowlink.chargemonitor.protocol.Packet
+import io.github.krowlink.chargemonitor.protocol.PacketEncoder
 import io.github.krowlink.chargemonitor.protocol.Validation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -36,8 +42,9 @@ import kotlinx.coroutines.runBlocking
  *
  * The service returns `START_STICKY`, so that the OS restarts it after a kill.
  *
- * The battery and the network logic is not implemented yet: the service only starts, shows its
- * notification and keeps the `running` flag up to date.
+ * The battery logic of the service (docs/android.md §5 item 5): the readings of the
+ * [BatteryMonitor] are collected, the [SendDecider] decides when a packet is due, and the packet
+ * is built and logged. The network part comes later.
  */
 class SenderService : Service() {
 
@@ -49,6 +56,24 @@ class SenderService : Service() {
 
     /** The status of the sender, shown in the status line of the screen. */
     private val holder = SenderStatusHolder.global
+
+    /** The monitor of the battery. */
+    private val batteryMonitor by lazy { BatteryMonitor(applicationContext) }
+
+    /** The decision logic of the sender. */
+    private val decider = SendDecider()
+
+    /** The job that collects the readings of the battery. */
+    private var batteryJob: Job? = null
+
+    /** The job that waits for the end of the minimum gap before a packet is sent. */
+    private var delayedJob: Job? = null
+
+    /** The settings of the running sender; they are used for the `uid` and the `name`. */
+    private var currentSettings: Settings? = null
+
+    /** The builder of the packets of the running sender. */
+    private var packetFactory: PacketFactory? = null
 
     /** The target of the packets of the last run of the service. */
     private var lastTarget: String? = null
@@ -90,6 +115,10 @@ class SenderService : Service() {
         holder.setServiceAlive(false)
         holder.setStatus(statusAfterDestroy(holder.status.value))
         runBlocking { repository.setRunning(false) }
+        batteryJob?.cancel()
+        batteryJob = null
+        delayedJob?.cancel()
+        delayedJob = null
         scope.cancel()
         super.onDestroy()
     }
@@ -158,6 +187,9 @@ class SenderService : Service() {
         holder.setServiceAlive(false)
         holder.setStopped()
         writeRunningFlag(false)
+        batteryJob?.cancel()
+        batteryJob = null
+        cancelDelayedSend()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         foreground = false
         stopSelf()
@@ -168,14 +200,84 @@ class SenderService : Service() {
      *
      * The `running` flag is written, the status becomes [SenderStatus.Running] and the service
      * reports itself as alive, so that the screen keeps the fields read only.
+     *
+     * The collection of the battery readings starts here: the receiver must learn the current
+     * state of the battery as soon as the service starts (docs/protocol.md §4).
      */
     private suspend fun continueRunning(settings: Settings) {
         val target = Notifications.targetDescription(this, settings)
         lastTarget = target
+        currentSettings = settings
+        packetFactory = PacketFactory(settings.uid, settings.name, HEARTBEAT_SECONDS)
         startForegroundWith(buildNotification())
         writeRunningFlag(true)
         holder.setServiceAlive(true)
         holder.setRunning(null, null, null)
+        startBatteryCollection()
+    }
+
+    /**
+     * Collects the readings of the battery and sends the packets that are due.
+     *
+     * The readings come from the [BatteryMonitor], which registers its receiver while the
+     * collection runs and unregisters it when the collection stops. The scope of the service is
+     * cancelled when the service is destroyed, so the receiver is unregistered there too.
+     */
+    private fun startBatteryCollection() {
+        batteryJob?.cancel()
+        batteryJob = scope.launch {
+            batteryMonitor.readings().collect { reading ->
+                when (val action = decider.onReading(reading)) {
+                    is SendAction.SendNow -> {
+                        cancelDelayedSend()
+                        sendPacket(reading)
+                    }
+                    is SendAction.SendAt -> scheduleSend(action.timeMillis)
+                    // Nothing is logged here: an unchanged reading must not produce a log
+                    // line, because the log would then be denser than one line per second.
+                    is SendAction.Nothing -> cancelDelayedSend()
+                }
+            }
+        }
+    }
+
+    /**
+     * Waits for the end of the minimum gap and sends the packet then.
+     *
+     * The task sends the latest values, not the ones that were pending when the task was
+     * started: the latest state wins (docs/protocol.md §4).
+     */
+    private fun scheduleSend(timeMillis: Long) {
+        delayedJob?.cancel()
+        delayedJob = scope.launch {
+            val wait = timeMillis - System.currentTimeMillis()
+            if (wait > 0) {
+                delay(wait)
+            }
+            val reading = decider.pending ?: return@launch
+            sendPacket(reading)
+        }
+    }
+
+    /** Cancels the task that waits for the end of the minimum gap. */
+    private fun cancelDelayedSend() {
+        delayedJob?.cancel()
+        delayedJob = null
+    }
+
+    /**
+     * Builds the packet of the given reading, logs it and shows it in the status line.
+     *
+     * The network part comes later: for now the packet is only logged
+     * (docs/android.md §5 item 8).
+     */
+    private fun sendPacket(reading: BatteryReading) {
+        val settings = currentSettings ?: return
+        val factory = packetFactory ?: return
+        val packet = factory.next(reading)
+        decider.onSent(reading)
+        Log.d(TAG, "Packet: " + PacketEncoder.encodeToString(packet))
+        holder.setRunning(System.currentTimeMillis(), reading.level, reading.state)
     }
 
     /**
@@ -242,6 +344,12 @@ class SenderService : Service() {
 
         /** The tag of the log messages of the app (docs/android.md §7). */
         const val TAG = "ChargeMonitor"
+
+        /**
+         * The seconds between the heartbeats, as sent in the `interval` field of the packet
+         * (docs/architecture.md §4).
+         */
+        const val HEARTBEAT_SECONDS = 300
     }
 }
 
@@ -256,6 +364,50 @@ class SenderService : Service() {
  */
 fun statusAfterDestroy(status: SenderStatus): SenderStatus =
     if (status is SenderStatus.Error) status else SenderStatus.Stopped
+
+/**
+ * Builds the packets of the sender (docs/protocol.md §3).
+ *
+ * The factory holds the sequence number of the packets: `seq` starts at 0 when the sender
+ * starts and increases by 1 per packet. The `uid` and the `name` come from the settings of the
+ * device and never change while the sender runs.
+ *
+ * The class is pure, so that the shape of the packets can be unit tested without an Android
+ * device.
+ *
+ * @param uid the canonical lowercase UUID of the device.
+ * @param name the device name, 1..32 characters after trimming.
+ * @param interval the seconds between the heartbeats, sent in the `interval` field.
+ */
+class PacketFactory(
+    private val uid: String,
+    private val name: String,
+    private val interval: Int = SenderService.HEARTBEAT_SECONDS
+) {
+
+    /** The sequence number of the next packet. */
+    var nextSeq: Int = 0
+        private set
+
+    /**
+     * Builds the next packet of the given reading.
+     *
+     * @param reading the battery values that the packet carries.
+     * @return the packet, with the next sequence number.
+     */
+    fun next(reading: BatteryReading): Packet {
+        val packet = Packet(
+            uid = uid,
+            name = name,
+            level = reading.level,
+            state = reading.state,
+            seq = nextSeq,
+            interval = interval
+        )
+        nextSeq++
+        return packet
+    }
+}
 
 /**
  * The checks that the stored settings must pass before the sender starts
