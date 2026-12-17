@@ -15,6 +15,9 @@ import io.github.krowlink.chargemonitor.data.PublicKeyStatus
 import io.github.krowlink.chargemonitor.data.Settings
 import io.github.krowlink.chargemonitor.data.SettingsRepository
 import io.github.krowlink.chargemonitor.data.TargetMode
+import io.github.krowlink.chargemonitor.net.NetworkWatcher
+import io.github.krowlink.chargemonitor.net.WifiState
+import io.github.krowlink.chargemonitor.net.wifiStateChanged
 import io.github.krowlink.chargemonitor.protocol.Packet
 import io.github.krowlink.chargemonitor.protocol.PacketEncoder
 import io.github.krowlink.chargemonitor.protocol.Validation
@@ -59,6 +62,27 @@ class SenderService : Service() {
 
     /** The monitor of the battery. */
     private val batteryMonitor by lazy { BatteryMonitor(applicationContext) }
+
+    /** The watcher of the Wi-Fi network. */
+    private val networkWatcher by lazy { NetworkWatcher(applicationContext) }
+
+    /** The job that collects the states of the Wi-Fi network. */
+    private var networkJob: Job? = null
+
+    /**
+     * The latest state of the Wi-Fi network, or `null` when it is not known yet.
+     *
+     * The sender uses it to decide whether a packet can be sent at all: nothing is sent
+     * without Wi-Fi (docs/protocol.md §4). The part of the sender that writes into the socket
+     * uses it too, to bind the socket to the Wi-Fi network (docs/android.md §5 item 7).
+     */
+    private var wifiState: WifiState? = null
+
+    /**
+     * The latest state of the Wi-Fi network, or `null` when it is not known yet.
+     */
+    val latestWifiState: WifiState?
+        get() = wifiState
 
     /** The decision logic of the sender. */
     private val decider = SendDecider()
@@ -117,6 +141,8 @@ class SenderService : Service() {
         runBlocking { repository.setRunning(false) }
         batteryJob?.cancel()
         batteryJob = null
+        networkJob?.cancel()
+        networkJob = null
         delayedJob?.cancel()
         delayedJob = null
         scope.cancel()
@@ -189,6 +215,8 @@ class SenderService : Service() {
         writeRunningFlag(false)
         batteryJob?.cancel()
         batteryJob = null
+        networkJob?.cancel()
+        networkJob = null
         cancelDelayedSend()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         foreground = false
@@ -214,6 +242,58 @@ class SenderService : Service() {
         holder.setServiceAlive(true)
         holder.setRunning(null, null, null)
         startBatteryCollection()
+        startNetworkCollection()
+    }
+
+    /**
+     * Collects the states of the Wi-Fi network and reacts to them
+     * (docs/android.md §5 item 7; docs/protocol.md §4).
+     *
+     * Without Wi-Fi the status becomes [SenderStatus.WaitingForWifi] and nothing is sent. When
+     * the Wi-Fi comes back, or when its address configuration changes, a packet goes out at
+     * once: the receiver must learn that the device is back as soon as possible.
+     */
+    private fun startNetworkCollection() {
+        networkJob?.cancel()
+        networkJob = scope.launch {
+            networkWatcher.states().collect { state ->
+                onWifiState(state)
+            }
+        }
+    }
+
+    /**
+     * Handles a new state of the Wi-Fi network.
+     *
+     * @param state the new state.
+     */
+    private fun onWifiState(state: WifiState) {
+        val previous = wifiState
+        wifiState = state
+        when (state) {
+            is WifiState.Unavailable -> {
+                Log.d(TAG, "There is no Wi-Fi: the sender waits")
+                holder.setWaitingForWifi()
+            }
+            is WifiState.Available -> {
+                Log.d(
+                    TAG,
+                    "The Wi-Fi is available: " +
+                        state.ipv4.joinToString(".") + "/" + state.prefixLength
+                )
+                if (wifiStateChanged(previous, state)) {
+                    // The network is new or its address changed: the packet goes out at once.
+                    decider.forceSend()
+                    cancelDelayedSend()
+                    val reading = decider.pending ?: decider.latest
+                    if (reading != null) {
+                        sendPacket(reading)
+                    } else {
+                        Log.d(TAG, "No battery reading yet: the packet waits for it")
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -268,12 +348,17 @@ class SenderService : Service() {
     /**
      * Builds the packet of the given reading, logs it and shows it in the status line.
      *
-     * The network part comes later: for now the packet is only logged
-     * (docs/android.md §5 item 8).
+     * Nothing is sent without Wi-Fi (docs/protocol.md §4): the packet waits until the network
+     * is back, and then goes out at once. The network part of the sending comes later
+     * (docs/android.md §5 item 8): for now the packet is only logged.
      */
     private fun sendPacket(reading: BatteryReading) {
         val settings = currentSettings ?: return
         val factory = packetFactory ?: return
+        if (wifiState !is WifiState.Available) {
+            Log.d(TAG, "There is no Wi-Fi: the packet is not sent")
+            return
+        }
         val packet = factory.next(reading)
         decider.onSent(reading)
         Log.d(TAG, "Packet: " + PacketEncoder.encodeToString(packet))
