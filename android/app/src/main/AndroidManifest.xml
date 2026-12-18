@@ -49,6 +49,18 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="battery_status_broadcast" />
         </service>
+
+        <!--
+            The receiver of the heartbeat alarm (docs/android.md §4, §5 item 6;
+            docs/architecture.md D2 and D14).
+
+            The receiver is not exported: the alarm comes from the alarm manager of the
+            application itself, and the pending intent names the receiver explicitly.
+        -->
+        <receiver
+            android:name="io.github.krowlink.chargemonitor.service.HeartbeatReceiver"
+            android:enabled="true"
+            android:exported="false" />
     </application>
 
 </manifest>

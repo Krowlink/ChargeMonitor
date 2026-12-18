@@ -61,4 +61,16 @@ class PacketFactoryTest {
         assertEquals(300, packet.interval)
         assertEquals(SenderService.HEARTBEAT_SECONDS, packet.interval)
     }
+
+    @Test
+    fun theSequenceNumberContinuesAfterARestart() {
+        val factory = factory()
+        factory.next(reading(73))
+        factory.next(reading(72))
+
+        val restarted = PacketFactory(uid = uid, name = "Pixel 7", firstSeq = factory.nextSeq)
+
+        assertEquals(2, restarted.next(reading(71)).seq)
+        assertEquals(3, restarted.next(reading(70)).seq)
+    }
 }

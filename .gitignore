@@ -11,3 +11,5 @@ desktop/chargemonitor.exe
 # OS files
 .DS_Store
 Thumbs.db
+
+.acl-out/

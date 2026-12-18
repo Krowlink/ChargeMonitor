@@ -131,6 +131,14 @@ class SenderService : Service() {
     /** The target of the packets of the last run of the service. */
     private var lastTarget: String? = null
 
+    /**
+     * The scheduler of the heartbeat alarm (docs/android.md §5 item 6).
+     *
+     * The alarm is the only timer of the sender: it fires while the device sleeps, unlike a
+     * handler delay or a coroutine delay.
+     */
+    private var heartbeatScheduler: HeartbeatScheduler? = null
+
     /** True while the notification of the sender is shown. */
     private var foreground = false
 
@@ -147,6 +155,7 @@ class SenderService : Service() {
         when {
             intent == null -> onRestartRequested()
             intent.action == ACTION_STOP -> onStopRequested()
+            intent.action == ACTION_HEARTBEAT -> onHeartbeatRequested()
             else -> onStartRequested()
         }
         return START_STICKY
@@ -168,6 +177,7 @@ class SenderService : Service() {
         holder.setServiceAlive(false)
         holder.setStatus(statusAfterDestroy(holder.status.value))
         runBlocking { repository.setRunning(false) }
+        cancelHeartbeatAlarm()
         batteryJob?.cancel()
         batteryJob = null
         networkJob?.cancel()
@@ -221,6 +231,73 @@ class SenderService : Service() {
     }
 
     /**
+     * The heartbeat of the alarm (docs/android.md §5 items 3 and 6).
+     *
+     * The service is alive, or it was started again by the watchdog. In both cases the
+     * current state of the battery goes to the PC, and the alarm is armed again, so that the
+     * heartbeat repeats until the sender is stopped.
+     */
+    private fun onHeartbeatRequested() {
+        if (!foreground) {
+            // The service was started again by the watchdog: a service that was started as a
+            // foreground service must call startForeground() within five seconds.
+            startForegroundWith(buildNotification())
+        }
+        scope.launch {
+            val settings = repository.currentSettings()
+            if (!settings.running) {
+                Log.d(TAG, "The sender was stopped before the heartbeat: the service stops itself")
+                stopService()
+                return@launch
+            }
+            if (sender == null) {
+                // The watchdog started the service again: the sender starts as usual.
+                continueRunning(settings)
+                return@launch
+            }
+            holder.setServiceAlive(true)
+            sendHeartbeat()
+        }
+    }
+
+    /**
+     * Sends the current state of the battery to the PC.
+     *
+     * The heartbeat always sends, no matter how recent the last packet was
+     * (docs/protocol.md §4): the receiver must learn that the device is alive.
+     */
+    private suspend fun sendHeartbeat() {
+        when (decider.onHeartbeat()) {
+            is SendAction.SendNow -> {
+                val reading = decider.latest ?: decider.pending
+                if (reading == null) {
+                    Log.d(TAG, "No battery reading yet: the heartbeat has nothing to send")
+                } else {
+                    sendPacket(reading)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * Arms the first alarm of the heartbeat (docs/android.md §5 item 6).
+     *
+     * The alarm is armed when the sender starts, and it is re-armed after every firing.
+     */
+    private fun armHeartbeatAlarm() {
+        val scheduler = heartbeatScheduler ?: HeartbeatScheduler(
+            AlarmManagerBackend(applicationContext)
+        ).also { heartbeatScheduler = it }
+        scheduler.scheduleNext()
+    }
+
+    /** Cancels the alarm of the heartbeat; the sender is stopped. */
+    private fun cancelHeartbeatAlarm() {
+        heartbeatScheduler?.cancel()
+    }
+
+    /**
      * The Stop action of the notification, or the Stop button of the screen.
      *
      * The service shows its notification first, because the stop command may start the service
@@ -244,6 +321,7 @@ class SenderService : Service() {
         holder.setServiceAlive(false)
         holder.setStopped()
         writeRunningFlag(false)
+        cancelHeartbeatAlarm()
         batteryJob?.cancel()
         batteryJob = null
         networkJob?.cancel()
@@ -269,7 +347,14 @@ class SenderService : Service() {
         val target = Notifications.targetDescription(this, settings)
         lastTarget = target
         currentSettings = settings
-        packetFactory = PacketFactory(settings.uid, settings.name, HEARTBEAT_SECONDS)
+        val factory = packetFactory
+        if (factory == null) {
+            packetFactory = PacketFactory(settings.uid, settings.name, HEARTBEAT_SECONDS)
+        } else {
+            // The service was started again by the watchdog: the sequence number of the
+            // packets keeps counting, so that the receiver sees no restart of the device.
+            packetFactory = PacketFactory(settings.uid, settings.name, HEARTBEAT_SECONDS, factory.nextSeq)
+        }
         sender = UdpSender(
             socketFactory = DatagramSocketFactory(),
             sealer = sealer,
@@ -280,6 +365,7 @@ class SenderService : Service() {
         writeRunningFlag(true)
         holder.setServiceAlive(true)
         holder.setRunning(null, null, null)
+        armHeartbeatAlarm()
         startBatteryCollection()
         startNetworkCollection()
     }
@@ -483,6 +569,9 @@ class SenderService : Service() {
         /** The action of the intent that stops the sender. */
         const val ACTION_STOP = "io.github.krowlink.chargemonitor.action.STOP"
 
+        /** The action of the intent that carries the heartbeat to the service. */
+        const val ACTION_HEARTBEAT = "io.github.krowlink.chargemonitor.action.HEARTBEAT"
+
         /** The tag of the log messages of the app (docs/android.md §7). */
         const val TAG = "ChargeMonitor"
 
@@ -519,15 +608,18 @@ fun statusAfterDestroy(status: SenderStatus): SenderStatus =
  * @param uid the canonical lowercase UUID of the device.
  * @param name the device name, 1..32 characters after trimming.
  * @param interval the seconds between the heartbeats, sent in the `interval` field.
+ * @param firstSeq the sequence number of the first packet; the tests use it to check the
+ *   counting.
  */
 class PacketFactory(
     private val uid: String,
     private val name: String,
-    private val interval: Int = SenderService.HEARTBEAT_SECONDS
+    private val interval: Int = SenderService.HEARTBEAT_SECONDS,
+    firstSeq: Int = 0
 ) {
 
     /** The sequence number of the next packet. */
-    var nextSeq: Int = 0
+    var nextSeq: Int = firstSeq
         private set
 
     /**
