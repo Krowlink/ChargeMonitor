@@ -105,7 +105,7 @@ The tray uses `fyne.io/systray` v1.12.2. On Windows it creates a hidden `Systray
 - `make build-windows`: `GOOS=windows GOARCH=amd64` with linker flag `-H=windowsgui` so no console window opens; logs go to `chargemonitor.log` in the config directory.
 - `make build-linux`: `GOOS=linux GOARCH=amd64`; logs go to stderr.
 - `make test`: `go test ./...`.
-- Release artifacts: `chargemonitor-windows-amd64.exe`, `chargemonitor-linux-amd64`.
+- Release artifacts: `chargemonitor-windows-amd64.exe`, `chargemonitor-linux-amd64`. The Android sender is published in the same release as `chargemonitor-android.apk`; see `roadmap.md` §3 and the `Release` workflow (`.github/workflows/release.yml`).
 
 ## 10. Tests
 

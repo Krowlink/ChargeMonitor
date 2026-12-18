@@ -10,3 +10,24 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# R8 rules for the sealed box (Lazysodium) and JNA.
+#
+# The release build type runs R8 (the "optimization" block of
+# android/app/build.gradle.kts). Lazysodium reaches libsodium through JNA:
+# the native methods are mapped by name at runtime, so neither the classes
+# nor the method names of the mapped interfaces may be renamed or removed.
+#
+# Sources:
+# - JNA: https://github.com/java-native-access/jna (the library looks the
+#   native functions up by name, so the mapping interfaces must be kept)
+# - Lazysodium: https://github.com/terl/lazysodium-android
+-keep class com.sun.jna.** { *; }
+-keep interface com.sun.jna.** { *; }
+-keep class com.goterl.lazysodium.** { *; }
+-keep interface com.goterl.lazysodium.** { *; }
+
+# The classes that implement a JNA mapping interface keep their methods.
+-keepclassmembers class * implements com.sun.jna.Library { *; }
+-keepclassmembers class * implements com.sun.jna.Callback { *; }
+-keepclassmembers class * implements com.sun.jna.Structure { *; }

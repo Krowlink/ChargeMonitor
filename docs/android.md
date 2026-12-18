@@ -124,7 +124,9 @@ Pinned versions (see `android/gradle/libs.versions.toml`): core-ktx 1.17.0, acti
 
 Lazysodium 5.2.0 (the current release) cannot be used: it and its `resource-loader` 2.1.0 dependency are compiled for Java 21 (class file version 65), while the project builds and tests on Java 17 (CI). 5.1.0 is the newest version built for Java 8 (class file version 52); its public API is identical to 5.2.0. The unit tests use `lazysodium-java` 5.1.0 with `jna` 5.19.1; the app uses `lazysodium-android` 5.1.0 with the same JNA version.
 
-Debug APK size: 9,560,706 bytes before the new dependencies, 13,743,232 bytes after. The increase comes from `libsodium.so` (about 1.4 MB for the four ABIs) and the JNA dispatch library (about 0.9 MB for the four ABIs).
+Debug APK size: 9,560,706 bytes before the new dependencies, 13,899,877 bytes after (measured with `assembleDebug` on 2026-12-18; the size moves by a few tens of kilobytes between builds, because the baseline profile and the dex file order change). The increase comes from `libsodium.so` (about 1.4 MB for the four ABIs) and the JNA dispatch library (about 0.9 MB for the four ABIs).
+
+The release APK (`assembleRelease`) is 3,223,936 bytes unsigned, because the release build type runs R8. R8 renames and removes code, so the classes that Lazysodium and JNA resolve at run time need keep rules; they are in `android/app/src/main/keepRules/rules.keep`.
 
 ## 9. Tests
 
