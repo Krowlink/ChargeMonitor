@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.goterl.lazysodium.LazySodiumAndroid
+import com.goterl.lazysodium.SodiumAndroid
 import io.github.krowlink.chargemonitor.R
 import io.github.krowlink.chargemonitor.battery.BatteryMonitor
 import io.github.krowlink.chargemonitor.battery.BatteryReading
@@ -15,11 +17,16 @@ import io.github.krowlink.chargemonitor.data.PublicKeyStatus
 import io.github.krowlink.chargemonitor.data.Settings
 import io.github.krowlink.chargemonitor.data.SettingsRepository
 import io.github.krowlink.chargemonitor.data.TargetMode
+import io.github.krowlink.chargemonitor.net.DatagramSocketFactory
 import io.github.krowlink.chargemonitor.net.NetworkWatcher
+import io.github.krowlink.chargemonitor.net.SendResult
+import io.github.krowlink.chargemonitor.net.UdpSender
 import io.github.krowlink.chargemonitor.net.WifiState
 import io.github.krowlink.chargemonitor.net.wifiStateChanged
+import io.github.krowlink.chargemonitor.protocol.LazysodiumSealer
 import io.github.krowlink.chargemonitor.protocol.Packet
 import io.github.krowlink.chargemonitor.protocol.PacketEncoder
+import io.github.krowlink.chargemonitor.protocol.Sealer
 import io.github.krowlink.chargemonitor.protocol.Validation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +54,7 @@ import kotlinx.coroutines.runBlocking
  *
  * The battery logic of the service (docs/android.md §5 item 5): the readings of the
  * [BatteryMonitor] are collected, the [SendDecider] decides when a packet is due, and the packet
- * is built and logged. The network part comes later.
+ * is built and sent by the [UdpSender] (docs/android.md §5 items 8 and 9).
  */
 class SenderService : Service() {
 
@@ -99,6 +106,28 @@ class SenderService : Service() {
     /** The builder of the packets of the running sender. */
     private var packetFactory: PacketFactory? = null
 
+    /**
+     * The sender of the datagrams (docs/android.md §5 items 8 and 9).
+     *
+     * The sender is created when the service starts to run and closed when it stops.
+     */
+    private var sender: UdpSender? = null
+
+    /**
+     * The sealer of the messages (docs/android.md §5 item 9; docs/protocol.md §6).
+     *
+     * The native library is loaded only when a message is really sealed, so that a sender without
+     * a public key does not load it at all.
+     */
+    private val sealer: Sealer = object : Sealer {
+        private val delegate: Sealer by lazy {
+            LazysodiumSealer(LazySodiumAndroid(SodiumAndroid()))
+        }
+
+        override fun seal(publicKey: ByteArray, message: ByteArray): ByteArray =
+            delegate.seal(publicKey, message)
+    }
+
     /** The target of the packets of the last run of the service. */
     private var lastTarget: String? = null
 
@@ -145,6 +174,8 @@ class SenderService : Service() {
         networkJob = null
         delayedJob?.cancel()
         delayedJob = null
+        sender?.close()
+        sender = null
         scope.cancel()
         super.onDestroy()
     }
@@ -218,6 +249,8 @@ class SenderService : Service() {
         networkJob?.cancel()
         networkJob = null
         cancelDelayedSend()
+        sender?.close()
+        sender = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         foreground = false
         stopSelf()
@@ -237,6 +270,12 @@ class SenderService : Service() {
         lastTarget = target
         currentSettings = settings
         packetFactory = PacketFactory(settings.uid, settings.name, HEARTBEAT_SECONDS)
+        sender = UdpSender(
+            socketFactory = DatagramSocketFactory(),
+            sealer = sealer,
+            settingsProvider = { currentSettings ?: settings },
+            wifiStateProvider = { wifiState },
+        )
         startForegroundWith(buildNotification())
         writeRunningFlag(true)
         holder.setServiceAlive(true)
@@ -267,7 +306,7 @@ class SenderService : Service() {
      *
      * @param state the new state.
      */
-    private fun onWifiState(state: WifiState) {
+    private suspend fun onWifiState(state: WifiState) {
         val previous = wifiState
         wifiState = state
         when (state) {
@@ -346,23 +385,40 @@ class SenderService : Service() {
     }
 
     /**
-     * Builds the packet of the given reading, logs it and shows it in the status line.
+     * Builds the packet of the given reading and sends it (docs/android.md §5 items 8 and 9).
      *
      * Nothing is sent without Wi-Fi (docs/protocol.md §4): the packet waits until the network
-     * is back, and then goes out at once. The network part of the sending comes later
-     * (docs/android.md §5 item 8): for now the packet is only logged.
+     * is back, and then goes out at once. The sending happens on the background dispatcher of
+     * the [UdpSender], never on the main thread.
+     *
+     * A failure never crashes the service: the reason is logged and shown in the status line,
+     * and the next event or heartbeat tries again.
+     *
+     * @param reading the values of the packet.
      */
-    private fun sendPacket(reading: BatteryReading) {
-        val settings = currentSettings ?: return
+    private suspend fun sendPacket(reading: BatteryReading) {
         val factory = packetFactory ?: return
+        val sender = sender ?: return
         if (wifiState !is WifiState.Available) {
             Log.d(TAG, "There is no Wi-Fi: the packet is not sent")
             return
         }
         val packet = factory.next(reading)
-        decider.onSent(reading)
-        Log.d(TAG, "Packet: " + PacketEncoder.encodeToString(packet))
-        holder.setRunning(System.currentTimeMillis(), reading.level, reading.state)
+        val json = PacketEncoder.encodeToString(packet)
+        Log.d(TAG, "Packet: " + json)
+        val result = sender.send(json.toByteArray(Charsets.UTF_8))
+        when (result) {
+            is SendResult.Sent -> {
+                decider.onSent(reading)
+                holder.setRunning(System.currentTimeMillis(), reading.level, reading.state)
+            }
+            is SendResult.Failed -> {
+                // The sender keeps running: the error is shown in the status line and the next
+                // event or heartbeat tries again.
+                Log.w(TAG, "The packet was not sent: ${result.reason}")
+                holder.setError(result.reason)
+            }
+        }
     }
 
     /**
