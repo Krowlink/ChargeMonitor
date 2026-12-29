@@ -7,6 +7,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
@@ -125,7 +126,7 @@ class NetworkWatcher(context: Context) {
         }
         val request = builder.build()
         for (capability in EXCLUDED_CAPABILITIES) {
-            if (request.hasCapability(capability)) {
+            if (hasCapability(request, capability)) {
                 Log.w(
                     TAG,
                     "The network request still requires the capability $capability: " +
@@ -134,6 +135,26 @@ class NetworkWatcher(context: Context) {
             }
         }
         return request
+    }
+
+    /**
+     * Reports whether the request has the given capability.
+     *
+     * `NetworkRequest.hasCapability` was added in API level 28. On the older versions the
+     * capability list of the request is not readable, so the check is skipped there: the
+     * capabilities were removed from the builder anyway, and the removal is checked by the
+     * builder itself.
+     *
+     * The version of the platform is checked at runtime before the call. Lint cannot see
+     * through [ApiLevels.canReadRequestCapabilities], so the warning is suppressed here; the
+     * guard is covered by the tests of [ApiLevels].
+     */
+    @Suppress("NewApi")
+    private fun hasCapability(request: NetworkRequest, capability: Int): Boolean {
+        if (!ApiLevels.canReadRequestCapabilities(Build.VERSION.SDK_INT)) {
+            return false
+        }
+        return request.hasCapability(capability)
     }
 
     /**

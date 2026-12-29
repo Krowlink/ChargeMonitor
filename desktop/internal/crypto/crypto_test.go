@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
 )
 
 // vectorsDir is the directory with the shared protocol test vectors. It is

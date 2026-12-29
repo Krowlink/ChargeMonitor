@@ -3,7 +3,7 @@ package receiver
 import (
 	"sync/atomic"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
 )
 
 // Counters is a snapshot of the receiver counters. The field names are the

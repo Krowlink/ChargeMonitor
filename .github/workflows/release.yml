@@ -8,13 +8,15 @@ name: Release
     tags:
       - "v*"
 
+# Least privilege: the jobs only read the repository. Only the job that
+# creates the release gets write access (see below).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   desktop:
     name: Desktop binaries (Go)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, docker-runner]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -27,6 +29,13 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: desktop/go.mod
+
+      # A release is never built from code whose tests fail.
+      - name: Vet and test
+        working-directory: desktop
+        run: |
+          go vet ./...
+          go test ./...
 
       # The Makefile builds both binaries from the same source tree and
       # writes them into desktop/dist (docs/desktop.md §9).
@@ -72,17 +81,20 @@ jobs:
       - name: Install the SDK packages
         run: sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
 
-      # "assembleRelease" runs R8 on the release build type
-      # (android/app/build.gradle.kts, the "optimization" block).
-      - name: Build the release APK
+      # Unit tests first, then "assembleRelease", which runs R8 on the
+      # release build type (android/app/build.gradle.kts, the
+      # "optimization" block).
+      - name: Test and build the release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew test assembleRelease --no-daemon
 
-      # The release keystore comes from the repository secrets. When they
-      # are not configured the APK is signed with a throwaway debug key
-      # and the release notes say so.
+      # The release keystore comes from the repository secrets. When none
+      # of them is configured the APK is signed with a throwaway debug key
+      # and the release notes say so. A partly configured set of secrets
+      # is an error, so that a typo cannot silently produce a debug-signed
+      # release.
       - name: Sign the APK
         id: sign
         env:
@@ -94,18 +106,26 @@ jobs:
           set -euo pipefail
 
           BUILD_TOOLS="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
-          APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner"
-          ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign"
+          BT_DIR="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          APKSIGNER="$BT_DIR/apksigner"
+          ZIPALIGN="$BT_DIR/zipalign"
           UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           OUT_DIR="release-files"
           mkdir -p "$OUT_DIR"
 
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            for name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+              if [ -z "${!name:-}" ]; then
+                echo "::error::RELEASE_KEYSTORE_BASE64 is set, but the secret for $name is missing or empty"
+                exit 1
+              fi
+            done
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            # The passwords are read from the environment, not from the command line.
             SIGN_ARGS=(
               --ks "$RUNNER_TEMP/release.keystore"
-              --ks-pass "pass:${KEYSTORE_PASSWORD}"
-              --key-pass "pass:${KEY_PASSWORD}"
+              --ks-pass env:KEYSTORE_PASSWORD
+              --key-pass env:KEY_PASSWORD
               --ks-key-alias "${KEY_ALIAS}"
             )
             echo "signing=release keystore" >> "$GITHUB_OUTPUT"
@@ -133,6 +153,9 @@ jobs:
           "$APKSIGNER" verify --min-sdk-version 21 "$OUT_DIR/chargemonitor-android.apk"
           rm -f "$OUT_DIR/chargemonitor-android-aligned.apk"
 
+          # For the log: package name, version and minimum SDK of the final APK.
+          "$BT_DIR/aapt2" dump badging "$OUT_DIR/chargemonitor-android.apk" | grep -E "^(package|sdkVersion)" || true
+
       - name: Upload the signed APK
         uses: actions/upload-artifact@v7
         with:
@@ -143,7 +166,10 @@ jobs:
   release:
     name: GitHub Release
     needs: [desktop, android]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, docker-runner]
+    # Only this job may create the release.
+    permissions:
+      contents: write
     steps:
       - name: Download the artifacts
         uses: actions/download-artifact@v8
@@ -163,9 +189,12 @@ jobs:
             fi
           done
 
+      # The tag name and the signing mode are passed through the environment,
+      # not pasted into the script text, so a tag name cannot inject commands.
       - name: Write the release notes
         env:
           SIGNING: ${{ needs.android.outputs.signing }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           if [ "$SIGNING" = "release keystore" ]; then
@@ -174,26 +203,29 @@ jobs:
             SIGNING_NOTE="The APK is signed with a throwaway debug key, because no release keystore is configured in the repository secrets. A debug-signed APK is for testing only: it cannot replace an earlier installation of the app and it is not meant for distribution."
           fi
           cat > release-notes.md <<EOF
-          ChargeMonitor ${{ github.ref_name }}.
+          ChargeMonitor ${TAG}.
 
           Downloads:
           - chargemonitor-windows-amd64.exe: the PC receiver for Windows (x86_64)
-          - chargemonitor-linux-amd64: the PC receiver for Linux (x86_64)
+          - chargemonitor-linux-amd64: the PC receiver for Linux (x86_64); run "chmod +x" on it after downloading
           - chargemonitor-android.apk: the Android sender (Android 5.0 / API 21 and newer)
 
-          $SIGNING_NOTE
+          ${SIGNING_NOTE}
 
           The PC receiver is a single executable without an installer. Run it, allow
           inbound UDP 8888 through the firewall and open http://localhost:8080.
           EOF
 
       - name: Create the GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
           body_path: release-notes.md
+          # A debug-signed release is marked as a pre-release, so it never
+          # becomes the "latest" release.
+          prerelease: ${{ needs.android.outputs.signing != 'release keystore' }}
           fail_on_unmatched_files: true
           files: |
             release-files/chargemonitor-windows-amd64.exe

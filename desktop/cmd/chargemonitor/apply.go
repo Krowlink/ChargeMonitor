@@ -6,10 +6,10 @@ import (
 	"net"
 	"sync"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
-	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
-	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
-	"github.com/kurevg/chargemonitor/desktop/internal/web"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
+	"github.com/krowlink/chargemonitor/desktop/internal/receiver"
+	"github.com/krowlink/chargemonitor/desktop/internal/web"
 )
 
 // applier is the web.Applier of the program: it applies the changes of the

@@ -19,12 +19,12 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
-	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
-	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
-	"github.com/kurevg/chargemonitor/desktop/internal/tray"
-	"github.com/kurevg/chargemonitor/desktop/internal/web"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
+	"github.com/krowlink/chargemonitor/desktop/internal/receiver"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/tray"
+	"github.com/krowlink/chargemonitor/desktop/internal/web"
 )
 
 // version is the build version. It is overridden at build time with

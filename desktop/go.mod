@@ -1,4 +1,4 @@
-module github.com/kurevg/chargemonitor/desktop
+module github.com/krowlink/chargemonitor/desktop
 
 go 1.27.4
 

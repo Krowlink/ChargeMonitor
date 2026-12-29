@@ -34,7 +34,7 @@ Each Android phone or tablet runs a small background service that sends its batt
 
 ## Quick start
 
-1. **PC:** download `chargemonitor-windows-amd64.exe` (Windows) or `chargemonitor-linux-amd64` (Linux) from [GitHub Releases](https://github.com/Kurevg/ChargeMonitor/releases) and run it. A tray icon appears and the dashboard opens at `http://localhost:8080`. Allow the program through the firewall when prompted: the prompt covers **inbound UDP 8888**, the port the receiver listens on. On Linux no prompt appears, so open the port yourself if the firewall blocks it (for example `sudo ufw allow 8888/udp`).
+1. **PC:** download `chargemonitor-windows-amd64.exe` (Windows) or `chargemonitor-linux-amd64` (Linux) from [GitHub Releases](https://github.com/Krowlink/ChargeMonitor/releases) and run it. A tray icon appears and the dashboard opens at `http://localhost:8080`. Allow the program through the firewall when prompted: the prompt covers **inbound UDP 8888**, the port the receiver listens on. On Linux no prompt appears, so open the port yourself if the firewall blocks it (for example `sudo ufw allow 8888/udp`).
 2. **Android:** install `chargemonitor-android.apk` from the same release page, open the app, enter a device name and press **Start**. Allow notifications when asked (Android 13 and newer).
 3. The device appears on the dashboard within seconds.
 

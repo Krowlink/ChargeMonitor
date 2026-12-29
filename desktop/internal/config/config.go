@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
+	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
 )
 
 const (

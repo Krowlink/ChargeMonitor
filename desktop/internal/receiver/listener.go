@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"sync"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
 )
 
 // Listener receives UDP datagrams on 0.0.0.0 and hands every datagram to a

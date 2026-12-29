@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
 )
 
 // Outcome is the result of processing one datagram. It is either

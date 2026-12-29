@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
 )
 
 // TestCountersJSON checks that the counters carry the documented JSON names

@@ -15,7 +15,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
 )
 
 const (

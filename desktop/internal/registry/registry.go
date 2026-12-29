@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
 )
 
 // OfflineFactor is the multiplier applied to a device's heartbeat interval to

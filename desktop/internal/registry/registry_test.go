@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
 )
 
 type fakeClock struct {

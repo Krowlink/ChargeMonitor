@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
-	"github.com/kurevg/chargemonitor/desktop/internal/crypto"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
 )
 
 // fakeApplier is a SettingsManager that records the calls instead of

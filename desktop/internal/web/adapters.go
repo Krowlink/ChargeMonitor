@@ -3,7 +3,7 @@ package web
 import (
 	"sync"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
+	"github.com/krowlink/chargemonitor/desktop/internal/receiver"
 )
 
 // ReceiverStatus adapts the receiver pipeline and the UDP listener to the

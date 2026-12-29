@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
 )
 
 func TestRestartKeepsServingOnTheSameAddress(t *testing.T) {

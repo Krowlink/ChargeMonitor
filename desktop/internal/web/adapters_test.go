@@ -3,9 +3,9 @@ package web
 import (
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
-	"github.com/kurevg/chargemonitor/desktop/internal/receiver"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/receiver"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
 )
 
 func TestRegistryIsADeviceSource(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
 )
 
 // testUID is a canonical lowercase UID (docs/protocol.md §4).

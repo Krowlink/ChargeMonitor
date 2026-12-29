@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/protocol"
-	"github.com/kurevg/chargemonitor/desktop/internal/registry"
+	"github.com/krowlink/chargemonitor/desktop/internal/protocol"
+	"github.com/krowlink/chargemonitor/desktop/internal/registry"
 )
 
 // TestRateLimiterBurst checks that exactly the burst size is allowed at once.

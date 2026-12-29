@@ -1,6 +1,8 @@
 package io.github.krowlink.chargemonitor.net
 
 import android.net.Network
+import android.os.Build
+import android.util.Log
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -75,7 +77,7 @@ class DatagramPacketSocket(network: Network?) : PacketSocket {
             // The socket is bound to the Wi-Fi network, so that the traffic does not leave
             // through the mobile data or through a VPN tunnel. The socket is not bound to an
             // address, which is what `Network.bindSocket` needs.
-            network.bindSocket(socket)
+            bindToNetwork(network, socket)
         }
     }
 
@@ -89,3 +91,27 @@ class DatagramPacketSocket(network: Network?) : PacketSocket {
         runCatching { socket.close() }
     }
 }
+
+/**
+ * Binds the socket to the given network.
+ *
+ * `Network.bindSocket` was added in API level 22. On Android 5.0 (API level 21) the socket
+ * cannot be bound to a network, so it stays on the default route; the sender then relies on
+ * the Wi-Fi watcher, which does not send anything while there is no Wi-Fi network
+ * (docs/android.md §5 item 7).
+ *
+ * The version of the platform is checked at runtime before the call. Lint cannot see through
+ * [ApiLevels.canBindSocketToNetwork], so the warning is suppressed here; the guard is
+ * covered by the tests of [ApiLevels].
+ */
+@Suppress("NewApi")
+private fun bindToNetwork(network: Network, socket: DatagramSocket) {
+    if (!ApiLevels.canBindSocketToNetwork(Build.VERSION.SDK_INT)) {
+        Log.w(TAG, "The socket cannot be bound to the Wi-Fi network on this version")
+        return
+    }
+    network.bindSocket(socket)
+}
+
+/** The tag of the log messages of the socket (docs/android.md §7). */
+private const val TAG = "ChargeMonitor"

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/kurevg/chargemonitor/desktop/internal/config"
+	"github.com/krowlink/chargemonitor/desktop/internal/config"
 )
 
 // Applier applies the changes requested by the settings endpoints to the
