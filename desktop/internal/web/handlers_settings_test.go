@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/krowlink/chargemonitor/desktop/internal/config"
 	"github.com/krowlink/chargemonitor/desktop/internal/crypto"
@@ -316,6 +317,17 @@ func TestSettingsKeepsTheOldSettingsOnFailure(t *testing.T) {
 	}
 }
 
+func waitForRestarts(t *testing.T, a *fakeApplier, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if a.restartCount() >= want {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 // TestSettingsReportsTheNewURL checks that the answer holds the new URL when
 // the HTTP port or the access mode changes.
 func TestSettingsReportsTheNewURL(t *testing.T) {
@@ -344,8 +356,9 @@ func TestSettingsReportsTheNewURL(t *testing.T) {
 			if !strings.HasPrefix(url, "http://") {
 				t.Errorf("url = %q, want an http:// URL", url)
 			}
-			if applier.restartCount() != 1 {
-				t.Errorf("restarts = %d, want 1", applier.restartCount())
+			waitForRestarts(t, applier, 1)
+			if got := applier.restartCount(); got != 1 {
+				t.Errorf("restarts = %d, want 1", got)
 			}
 		})
 	}

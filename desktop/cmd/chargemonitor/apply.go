@@ -142,7 +142,7 @@ func (a *applier) RestartHTTP(cfg config.Config) error {
 	a.mu.Lock()
 	old := a.previous
 	a.mu.Unlock()
-
+	
 	err := a.srv.Restart(settingsOf(cfg))
 	if err == nil {
 		return nil
