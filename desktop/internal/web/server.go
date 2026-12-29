@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -82,6 +83,7 @@ type Server struct {
 
 	mu           sync.Mutex
 	srv          *http.Server
+	ln           net.Listener
 	url          string
 	addr         string
 	httpBindErr  error
@@ -153,6 +155,7 @@ func (s *Server) start(cfg Settings, replace bool) error {
 
 	s.mu.Lock()
 	old := s.srv
+	oldLn := s.ln
 	oldAddr := s.addr
 	s.mu.Unlock()
 
@@ -165,10 +168,11 @@ func (s *Server) start(cfg Settings, replace bool) error {
 
 	if replace || samePort {
 		if old != nil {
-			shutdown(old, s.shutdownWait)
+			shutdown(old, oldLn, s.shutdownWait)
 		}
 		s.mu.Lock()
 		s.srv = nil
+		s.ln = nil
 		s.url = ""
 		s.addr = ""
 		s.mu.Unlock()
@@ -188,17 +192,25 @@ func (s *Server) start(cfg Settings, replace bool) error {
 
 	s.mu.Lock()
 	s.srv = srv
+	s.ln = ln
 	s.addr = addr
 	s.url = dashboardURL(cfg.DashboardAccess, ln)
 	s.httpBindErr = nil
 	s.mu.Unlock()
 
 	if !replace && old != nil && !samePort {
-		shutdown(old, s.shutdownWait)
+		shutdown(old, oldLn, s.shutdownWait)
 	}
 
 	go func() {
-		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		err := srv.Serve(ln)
+		if err == nil || errors.Is(err, http.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
+			return
+		}
+		s.mu.Lock()
+		current := s.srv == srv // an old server must not overwrite the state of the new one
+		s.mu.Unlock()
+		if current {
 			s.setBindError(err)
 		}
 	}()
@@ -223,13 +235,15 @@ func portOfAddr(addr string) int {
 func (s *Server) Stop() {
 	s.mu.Lock()
 	srv := s.srv
+    ln := s.ln
 	s.srv = nil
+	s.ln = nil
 	s.url = ""
 	s.addr = ""
 	s.mu.Unlock()
 
 	if srv != nil {
-		shutdown(srv, s.shutdownWait)
+		shutdown(srv, ln, s.shutdownWait)
 	}
 }
 
@@ -257,15 +271,19 @@ func (s *Server) setBindError(err error) {
 	s.mu.Unlock()
 }
 
-// shutdown stops an HTTP server.
-func shutdown(srv *http.Server, wait time.Duration) {
+func shutdown(srv *http.Server, ln net.Listener, wait time.Duration) {
+	if ln != nil {
+		// Close the listener ourselves: if Serve has not started yet, Shutdown does
+		// not know it, and the port would stay bound (Linux refuses 0.0.0.0:P while
+		// 127.0.0.1:P is still open).
+		_ = ln.Close()
+	}
 	if wait <= 0 {
 		wait = 3 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
-		// The graceful shutdown timed out; close the connections anyway.
 		_ = srv.Close()
 	}
 }
